@@ -62,6 +62,7 @@ button,input{font:inherit}
 .fidelity-auth-card h1{font-size:35px}
 .fidelity-muted{color:var(--fidelity-muted);line-height:1.55}
 .fidelity-auth-card form,.fidelity-stack-form{display:grid;gap:10px;margin-top:30px}
+#operator-password-form[hidden]{display:none}
 .fidelity-auth-card label,.fidelity-stack-form label{font-size:13px;font-weight:700;margin-top:7px}
 .fidelity-auth-card input,.fidelity-stack-form input,.fidelity-inline-form input{
   width:100%;
