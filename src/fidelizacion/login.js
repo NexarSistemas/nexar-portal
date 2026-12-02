@@ -7,6 +7,7 @@ import {
   signOutFidelizacion,
 } from './api.js';
 import { UnauthorizedStaffError } from './contracts.js';
+import { requestOperatorPassword } from './operator-password.js';
 import './styles.css';
 
 const root = document.querySelector('#app');
@@ -43,6 +44,7 @@ function renderLogin(message = '') {
           <input id="password" name="password" type="password" autocomplete="current-password" required />
           <p class="fidelity-status" role="status" aria-live="polite" ${message ? '' : 'hidden'}>${escapeHtml(message)}</p>
           <button class="fidelity-button fidelity-button-primary" type="submit">Ingresar</button>
+          <button id="forgot-password" class="fidelity-button fidelity-button-quiet" type="button">Olvidé mi contraseña</button>
         </form>
       </section>
       <aside class="fidelity-auth-aside" aria-hidden="true">
@@ -52,9 +54,25 @@ function renderLogin(message = '') {
     </main>`;
 
   const form = root.querySelector('#fidelity-login-form');
+  const recovery = form.querySelector('#forgot-password');
+  recovery.addEventListener('click', async () => {
+    const email = form.elements.email;
+    if (!email.reportValidity()) return;
+    const status = form.querySelector('.fidelity-status');
+    recovery.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Procesando solicitud…';
+    try {
+      status.textContent = await requestOperatorPassword(client, email.value, window.location.href);
+    } catch {
+      status.textContent = 'La recuperación requiere una conexión HTTPS.';
+    } finally {
+      recovery.disabled = false;
+    }
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type=submit]');
     const status = form.querySelector('.fidelity-status');
     const values = new FormData(form);
     button.disabled = true;
