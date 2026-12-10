@@ -75,3 +75,27 @@ La descripcion completa del contrato, riesgos, reversibilidad y gates se
 encuentra en [docs/database/baseline.md](../docs/database/baseline.md). El
 snapshot legacy sanitizado esta en
 [docs/database/legacy-schema-relevamiento.md](../docs/database/legacy-schema-relevamiento.md).
+
+## Fidelización Negocios · permisos y recompensas
+
+La migración `20261210221820_fidelizacion_permisos_recompensas.sql` usa una
+membresía activa y única para administrar recompensas, y conserva la búsqueda,
+acreditación, validación de canjes, pendientes y check-in del staff. Al reservar,
+el nombre se copia a la operación junto al costo congelado. Las reservas
+anteriores conservan el nombre desconocido. La pausa solo impide reservas
+nuevas. Las reservas existentes mantienen sus transiciones y el vencimiento
+deja de computar en el saldo disponible según la hora de PostgreSQL.
+
+La versión Android revisada consulta el nombre vivo. Antes de habilitar los RPC
+de gestión, verificar una APK de distribución que lea `reward_nombre`, presente
+un nombre desconocido para reservas anteriores y conserve los flujos cuando el
+premio esté pausado. Si quedan builds con la lectura anterior en uso, definir
+cómo controlar su compatibilidad antes de habilitar la gestión. El portal que
+lee `reward_nombre` requiere que la columna ya exista.
+
+La suspensión manual requiere una operación exclusiva de Nexar que serialice
+el cierre con crear, escanear y confirmar canjes. El indicador `activo` del
+comercio por sí solo bloquea accesos y puede dejar reservas pendientes. La
+salida requiere cerrar los pendientes de forma transaccional, conservar las
+operaciones confirmadas y verificar reintentos y carreras sin modificar el libro
+mayor por una reserva pendiente. Esta migración deja la suspensión pendiente.

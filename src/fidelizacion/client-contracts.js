@@ -88,3 +88,7 @@ export function createAttemptStore(createKey) {
     clearAll() { attempts.clear(); },
   };
 }
+
+export function redeemRewardName(operation) {
+  return operation?.reward_nombre || 'Canje de recompensa · nombre no registrado';
+}

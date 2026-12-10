@@ -62,7 +62,7 @@ select set_config(
 );
 set local role authenticated;
 
-select operation_id as operacion_creada
+select set_config('fixture.fase2_earn', operation_id::text, true) as operacion_creada
 from public.fidelizacion_crear_earn(
   '21000000-0000-4000-8000-000000000001',
   120,
@@ -85,9 +85,9 @@ begin
   select expires_at into v_expires_at
   from public.fidelizacion_operations
   where tenant_id = '11000000-0000-4000-8000-000000000001'
-    and idempotency_key = 'fase2-creacion-idempotente';
+    and id = current_setting('fixture.fase2_earn')::uuid;
 
-  if v_expires_at not between pg_catalog.now() + interval '14 minutes'
+  if v_expires_at is null or v_expires_at not between pg_catalog.now() + interval '14 minutes'
     and pg_catalog.now() + interval '16 minutes' then
     raise exception 'La earn sin expiracion no recibio el vencimiento server-side esperado.';
   end if;
@@ -291,14 +291,9 @@ $$;
 -- Confirmacion correcta y repetida: un solo movimiento positivo y mismo resultado.
 do $$
 declare
-  v_operation_id uuid;
+  v_operation_id uuid := current_setting('fixture.fase2_earn')::uuid;
   v_saldo numeric;
 begin
-  select id into v_operation_id
-  from public.fidelizacion_operations
-  where tenant_id = '11000000-0000-4000-8000-000000000001'
-    and idempotency_key = 'fase2-creacion-idempotente';
-
   select saldo into v_saldo
   from public.fidelizacion_confirmar_earn(
     'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',

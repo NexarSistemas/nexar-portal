@@ -48,7 +48,7 @@ insert into public.fidelizacion_point_movements (tenant_id, account_id, tipo, pu
 -- Cliente A crea una intencion, repite idempotentemente y conserva el costo original.
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-redeem-a', null);
+select set_config('fixture.fase3_redeem_a', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-redeem-a', null);
 select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-redeem-a', null);
 select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000004', 'fase3-redeem-b', null);
 
@@ -59,9 +59,9 @@ begin
   select expires_at into v_expires_at
   from public.fidelizacion_operations
   where tenant_id = '11100000-0000-4000-8000-000000000001'
-    and idempotency_key = 'fase3-redeem-a';
+    and id = current_setting('fixture.fase3_redeem_a')::uuid;
 
-  if v_expires_at not between pg_catalog.now() + interval '14 minutes'
+  if v_expires_at is null or v_expires_at not between pg_catalog.now() + interval '14 minutes'
     and pg_catalog.now() + interval '16 minutes' then
     raise exception 'El redeem sin expiracion no recibio el vencimiento server-side esperado.';
   end if;
@@ -119,19 +119,16 @@ end $$;
 -- Un reintento idempotente no depende de que la recompensa siga activa.
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000007', 'fase3-recompensa-desactivada', null);
+select set_config('fixture.fase3_desactivada', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000007', 'fase3-recompensa-desactivada', null);
 reset role;
 update public.fidelizacion_rewards set activa = false where id = '31100000-0000-4000-8000-000000000007';
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
 do $$
 declare
-  v_operacion_original uuid;
+  v_operacion_original uuid := current_setting('fixture.fase3_desactivada')::uuid;
   v_operacion_reintentada uuid;
 begin
-  select id into v_operacion_original
-  from public.fidelizacion_operations
-  where idempotency_key = 'fase3-recompensa-desactivada';
   select operation_id into v_operacion_reintentada
   from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000007', 'fase3-recompensa-desactivada', null);
   if v_operacion_reintentada is distinct from v_operacion_original then
@@ -151,20 +148,20 @@ begin
 end $$;
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select * from public.fidelizacion_cancelar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-recompensa-desactivada'));
+select * from public.fidelizacion_cancelar_redeem(current_setting('fixture.fase3_desactivada')::uuid);
 reset role;
 
 -- El QR correcto solo avanza el estado; QR ajeno y expiracion se rechazan.
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', current_setting('fixture.fase3_redeem_a')::uuid);
 do $$
 begin
   if exists (select 1 from public.fidelizacion_point_movements where account_id = '21100000-0000-4000-8000-000000000001' and tipo = 'redeem') then
     raise exception 'El escaneo del QR desconto puntos.';
   end if;
   begin
-    perform * from public.fidelizacion_escanear_redeem('DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+    perform * from public.fidelizacion_escanear_redeem('DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD', current_setting('fixture.fase3_redeem_a')::uuid);
     raise exception 'El QR de otro tenant fue aceptado.';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -174,7 +171,7 @@ select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-0000000
 set local role authenticated;
 do $$ begin
   begin
-    perform * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+    perform * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', current_setting('fixture.fase3_redeem_a')::uuid);
     raise exception 'Un cliente ajeno escaneo una operacion conocida.';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -197,7 +194,7 @@ insert into public.fidelizacion_operations (id, tenant_id, account_id, tipo, pun
   ('41100000-0000-4000-8000-000000000007', '11100000-0000-4000-8000-000000000001', '21100000-0000-4000-8000-000000000004', 'redeem', 100, '31100000-0000-4000-8000-000000000008', 'pending_customer', now() - interval '1 minute', now() - interval '2 minutes', 'fase3-reserva-expirada');
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000005","role":"authenticated"}', true);
 set local role authenticated;
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000008', 'fase3-reserva-primera', null);
+select set_config('fixture.fase3_reserva_primera', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000008', 'fase3-reserva-primera', null);
 select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000008', 'fase3-reserva-primera', null);
 do $$
 declare
@@ -221,14 +218,14 @@ begin
     raise exception 'Un segundo canje supero el saldo disponible.';
   exception when check_violation then null; end;
 end $$;
-select * from public.fidelizacion_cancelar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-reserva-primera'));
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000008', 'fase3-reserva-liberada', null);
-select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-reserva-liberada'));
+select * from public.fidelizacion_cancelar_redeem(current_setting('fixture.fase3_reserva_primera')::uuid);
+select set_config('fixture.fase3_reserva_liberada', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000008', 'fase3-reserva-liberada', null);
+select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', current_setting('fixture.fase3_reserva_liberada')::uuid);
 reset role;
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000003","role":"authenticated"}', true);
 set local role authenticated;
-select * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-reserva-liberada'));
-select * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-reserva-liberada'));
+select * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_reserva_liberada')::uuid);
+select * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_reserva_liberada')::uuid);
 reset role;
 do $$
 declare v_operation_id uuid := (select id from public.fidelizacion_operations where idempotency_key = 'fase3-reserva-liberada');
@@ -244,7 +241,7 @@ select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-0000000
 set local role authenticated;
 do $$ begin
   begin
-    perform * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+    perform * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_redeem_a')::uuid);
     raise exception 'Staff de otro tenant confirmo el canje.';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -252,8 +249,8 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000003","role":"authenticated"}', true);
 set local role authenticated;
-select * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
-select * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+select * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_redeem_a')::uuid);
+select * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_redeem_a')::uuid);
 reset role;
 
 do $$
@@ -270,7 +267,7 @@ select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-0000000
 set local role authenticated;
 do $$ begin
   begin
-    perform * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+    perform * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', current_setting('fixture.fase3_redeem_a')::uuid);
     raise exception 'Un canje confirmado se reutilizo mediante el QR.';
   exception when object_not_in_prerequisite_state then null; end;
 end $$;
@@ -297,8 +294,8 @@ end $$;
 -- Un fallo tras insertar artefactos revierte redencion, movimiento y estado.
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-atomicidad', null);
-select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', (select id from public.fidelizacion_operations where idempotency_key = 'fase3-atomicidad'));
+select set_config('fixture.fase3_atomicidad', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-atomicidad', null);
+select * from public.fidelizacion_escanear_redeem('CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC', current_setting('fixture.fase3_atomicidad')::uuid);
 reset role;
 create function pg_temp.fidelizacion_fase3_fallar_confirmacion()
 returns trigger language plpgsql as $$
@@ -317,7 +314,7 @@ select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-0000000
 set local role authenticated;
 do $$ begin
   begin
-    perform * from public.fidelizacion_confirmar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-atomicidad'));
+    perform * from public.fidelizacion_confirmar_redeem(current_setting('fixture.fase3_atomicidad')::uuid);
     raise exception 'La confirmacion no activo el fallo controlado.';
   exception when raise_exception then
     if sqlerrm <> 'fallo controlado de atomicidad fase 3' then raise; end if;
@@ -337,17 +334,17 @@ end $$;
 
 -- El staff libera la reserva despues de verificar la atomicidad.
 set local role authenticated;
-select * from public.fidelizacion_cancelar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-atomicidad'));
+select * from public.fidelizacion_cancelar_redeem(current_setting('fixture.fase3_atomicidad')::uuid);
 reset role;
 
 -- Cancelacion: cliente antes de escanear; un confirmado no puede cancelarse.
 select set_config('request.jwt.claims', '{"sub":"01100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
-select operation_id from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-cancelar', null);
-select * from public.fidelizacion_cancelar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-cancelar'));
+select set_config('fixture.fase3_cancelar', operation_id::text, true) from public.fidelizacion_crear_redeem('31100000-0000-4000-8000-000000000002', 'fase3-cancelar', null);
+select * from public.fidelizacion_cancelar_redeem(current_setting('fixture.fase3_cancelar')::uuid);
 do $$ begin
   begin
-    perform * from public.fidelizacion_cancelar_redeem((select id from public.fidelizacion_operations where idempotency_key = 'fase3-redeem-a'));
+    perform * from public.fidelizacion_cancelar_redeem(current_setting('fixture.fase3_redeem_a')::uuid);
     raise exception 'Un canje confirmado pudo cancelarse.';
   exception when object_not_in_prerequisite_state then null; end;
 end $$;

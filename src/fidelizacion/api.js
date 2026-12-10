@@ -76,7 +76,7 @@ export async function listCustomers(client, search, offset, limit = 20, accountI
 export async function listPendingOperations(client, accountId) {
   const { data, error } = await client
     .from('fidelizacion_operations')
-    .select('id,tipo,estado,puntos,expires_at,created_at,reward:fidelizacion_rewards(nombre)')
+    .select('id,tipo,estado,puntos,expires_at,created_at,reward_nombre')
     .eq('account_id', accountId)
     .in('estado', ['pending_customer', 'pending_staff'])
     .order('created_at', { ascending: false });

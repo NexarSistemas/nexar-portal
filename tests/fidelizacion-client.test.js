@@ -24,6 +24,7 @@ import {
   pendingRedeems,
   qrCodeFromLocation,
   reconcileQrState,
+  redeemRewardName,
   urlWithoutQr,
 } from '../src/fidelizacion/client-contracts.js';
 
@@ -278,4 +279,11 @@ test('los errores RPC cliente no filtran detalles internos', async () => {
   }), {
     message: 'No pudimos completar la acción. Intentá nuevamente.',
   });
+});
+
+test('muestra el nombre reservado y no atribuye un nombre vivo a canjes anteriores', () => {
+  const reward = { nombre: 'Nombre actual' };
+  assert.equal(redeemRewardName({ reward_nombre: 'Nombre al reservar', reward }), 'Nombre al reservar');
+  assert.equal(redeemRewardName({ reward_nombre: null, reward }), 'Canje de recompensa · nombre no registrado');
+  assert.equal(redeemRewardName(null), 'Canje de recompensa · nombre no registrado');
 });

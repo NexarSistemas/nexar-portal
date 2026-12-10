@@ -20,6 +20,7 @@ import {
   pendingRedeems,
   qrCodeFromLocation,
   reconcileQrState,
+  redeemRewardName,
   urlWithoutQr,
 } from './client-contracts.js';
 import { createActionLock } from './contracts.js';
@@ -182,7 +183,7 @@ function renderQrPanel() {
         <div class="fidelity-operation-list">
           ${redeemToScan.map((operation) => `
             <article class="fidelity-operation">
-              <div><span class="fidelity-badge fidelity-badge-warning">Canje</span><h3>${escapeHtml(rewardName(operation))}</h3><p>Continuá el canje para que el comercio pueda confirmarlo.</p></div>
+              <div><span class="fidelity-badge fidelity-badge-warning">Canje</span><h3>${escapeHtml(redeemRewardName(operation))}</h3><p>Continuá el canje para que el comercio pueda confirmarlo.</p></div>
               <button class="fidelity-button fidelity-button-primary" data-scan-redeem="${operation.id}" type="button" ${state.loading ? 'disabled' : ''}>Continuar canje</button>
             </article>`).join('')}
         </div>`}
@@ -208,9 +209,9 @@ function renderMovements() {
   if (state.movements.length === 0) return '<p class="fidelity-empty-inline">Todavía no tenés movimientos confirmados.</p>';
   return `<div class="fidelity-movement-list">${state.movements.map((movement) => {
     const points = Number(movement.puntos);
-    const reward = movement.operation?.reward;
-    const rewardValue = Array.isArray(reward) ? reward[0] : reward;
-    const label = rewardValue?.nombre || movement.descripcion || (points > 0 ? 'Acreditación' : 'Canje');
+    const label = movement.tipo === 'redeem'
+      ? redeemRewardName(movement.operation)
+      : (movement.descripcion || 'Acreditación');
     return `
       <article class="fidelity-movement">
         <div><strong>${escapeHtml(label)}</strong><time datetime="${escapeHtml(movement.fecha)}">${formatDate(movement.fecha)}</time></div>
@@ -228,7 +229,7 @@ function renderPendingRedeems() {
       <div class="fidelity-operation-list">
         ${operations.map((operation) => `
           <article class="fidelity-operation">
-            <div><span class="fidelity-badge fidelity-badge-${operation.estado === 'pending_staff' ? 'warning' : 'info'}">${operation.estado === 'pending_staff' ? 'Esperando al comercio' : 'Esperando QR'}</span><h3>${escapeHtml(rewardName(operation))}</h3><p>${escapeHtml(clientOperationText(operation))}</p></div>
+            <div><span class="fidelity-badge fidelity-badge-${operation.estado === 'pending_staff' ? 'warning' : 'info'}">${operation.estado === 'pending_staff' ? 'Esperando al comercio' : 'Esperando QR'}</span><h3>${escapeHtml(redeemRewardName(operation))}</h3><p>${escapeHtml(clientOperationText(operation))}</p></div>
             <strong>${formatPoints(operation.puntos)} pts</strong>
           </article>`).join('')}
       </div>
@@ -370,11 +371,6 @@ async function start() {
     if (state.account) return render();
     root.innerHTML = `<main class="fidelity-centered"><section class="fidelity-message-card"><h1>No pudimos cargar tu programa</h1><p class="fidelity-muted">${escapeHtml(error.message)}</p><a class="fidelity-button fidelity-button-primary" href="${loginUrl()}">Volver al ingreso</a></section></main>`;
   }
-}
-
-function rewardName(operation) {
-  const reward = Array.isArray(operation.reward) ? operation.reward[0] : operation.reward;
-  return reward?.nombre || 'Recompensa seleccionada';
 }
 
 function formatPoints(value) {
