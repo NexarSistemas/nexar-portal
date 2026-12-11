@@ -27,7 +27,10 @@ export function parseStaffAccess(rows) {
   if (!STAFF_ROLES.has(membership.rol) || !tenant?.activo || !tenant.nombre || !tenantQrCode) {
     throw new UnauthorizedStaffError();
   }
-  return { role: membership.rol, tenantName: tenant.nombre, tenantQrCode };
+  return {
+    role: membership.rol, tenantName: tenant.nombre, tenantQrCode,
+    ...(tenant.id ? { tenantId: tenant.id, tenantLogo: tenant.logo_url, tenantColor: tenant.color_primario } : {}),
+  };
 }
 
 export function createActionLock() {
