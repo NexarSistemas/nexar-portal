@@ -7,7 +7,7 @@ import {
   signOutFidelizacion,
 } from './api.js';
 import { UnauthorizedStaffError } from './contracts.js';
-import { requestOperatorPassword } from './operator-password.js';
+import { passwordCallbackUrl, requestOperatorPassword } from './operator-password.js';
 import './styles.css';
 
 const root = document.querySelector('#app');
@@ -109,10 +109,17 @@ function renderUnauthorized() {
 }
 
 async function start() {
+  const callback = passwordCallbackUrl(window.location.href);
+  if (callback) return window.location.replace(callback);
   addFavicon();
   renderLoading();
   try {
     client = getSupabaseClient();
+    const password = new URLSearchParams(window.location.search).get('password');
+    if (password === 'updated') {
+      return renderLogin('Guardamos tu contraseña. Ingresá con tu correo y la nueva contraseña.');
+    }
+    if (password === 'recover') return renderLogin();
     const user = await getSessionUser(client);
     if (!user) return renderLogin();
     await resolveStaffAccess(client, user.id);

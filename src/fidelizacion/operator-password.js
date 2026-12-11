@@ -30,17 +30,47 @@ export function readPasswordLink(url) {
   const type = params.get('type');
   const accessToken = params.get('access_token');
   const refreshToken = params.get('refresh_token');
-  return (type === 'invite' || type === 'recovery') && accessToken && refreshToken
-    ? accessToken
-    : null;
+  const tokenHash = params.get('token_hash');
+  if (type !== 'invite' && type !== 'recovery') return null;
+  if (!params.has('token_hash') && accessToken && refreshToken) return { type, accessToken, refreshToken };
+  return tokenHash && !params.has('access_token') && !params.has('refresh_token') ? { type, tokenHash } : null;
 }
 
-export async function authorizePasswordLink(client, accessToken) {
-  if (!accessToken) throw new Error(invalidPasswordLink);
-  const { data, error } = await client.auth.getSession();
-  if (error || data.session?.access_token !== accessToken) throw new Error(invalidPasswordLink);
+export function passwordCallbackUrl(location) {
+  const original = new URL(location);
+  const fragment = new URLSearchParams(original.hash.slice(1));
+  const type = fragment.get('type');
+  const expired = [fragment, original.searchParams].some((part) => part.get('error_code') === 'otp_expired');
+  if (type !== 'invite' && type !== 'recovery' && !expired) return null;
+  const target = new URL('../contrasena/', original);
+  const link = readPasswordLink(original);
+  if (link) {
+    const params = link.tokenHash
+      ? { type, token_hash: link.tokenHash }
+      : { type, access_token: link.accessToken, refresh_token: link.refreshToken };
+    target.hash = new URLSearchParams(params).toString();
+  }
+  return target.href;
+}
+
+export async function authorizePasswordLink(client, link) {
+  if (!link) throw new Error(invalidPasswordLink);
+  let result;
+  let expectedId;
+  if (link.tokenHash) {
+    result = await client.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type });
+    expectedId = result.data?.user?.id;
+  } else {
+    const original = await client.auth.getUser(link.accessToken);
+    expectedId = original.data?.user?.id;
+    if (original.error || !expectedId) throw new Error(invalidPasswordLink);
+    result = await client.auth.refreshSession({ refresh_token: link.refreshToken });
+  }
+  if (result.error || !expectedId || result.data?.session?.user?.id !== expectedId) {
+    throw new Error(invalidPasswordLink);
+  }
   const { data: verified, error: verificationError } = await client.auth.getUser();
-  if (verificationError || verified.user?.id !== data.session.user.id) {
+  if (verificationError || verified.user?.id !== expectedId) {
     throw new Error(invalidPasswordLink);
   }
   await resolveStaffAccess(client, verified.user.id);
