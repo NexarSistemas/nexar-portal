@@ -39,11 +39,11 @@
 .negocios .intro{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:2px 0 26px}
 .negocios .intro p{font-size:15px}
 .negocios .btn{display:inline-flex;min-height:45px;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:9px 15px;border-radius:10px;border:1px solid transparent;color:var(--green);font-weight:740;line-height:1.22}
-.negocios .btn.primary{background:var(--green);color:#fff}
+.negocios .btn.primary{background:var(--commerce-color,var(--green));color:#fff}
 .negocios .btn.primary:hover:not(:disabled){background:#28584a}
 .negocios .btn.neutral,.negocios .icon-btn{background:var(--white);border-color:var(--line)}
 .negocios .btn.neutral:hover:not(:disabled),.negocios .icon-btn:hover{background:var(--wash)}
-.negocios .summary{background:var(--green);color:#fff;border:1px solid var(--green);border-radius:20px;padding:22px;margin-bottom:19px}
+.negocios .summary{background:var(--commerce-color,var(--green));color:#fff;border:1px solid var(--commerce-color,var(--green));border-radius:20px;padding:22px;margin-bottom:19px}
 .negocios .summary-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:17px}
 .negocios .summary .overline{color:var(--gold);margin-bottom:6px}
 .negocios .summary h2{font-size:23px;font-weight:760}
@@ -78,7 +78,7 @@
 .negocios .op-actions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
 .negocios .op-choice{display:flex;align-items:center;text-align:left;gap:13px;min-width:0;min-height:94px;padding:15px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:16px}
 .negocios .op-choice:not(.chosen):hover{border-color:#527a66;background:var(--wash)}
-.negocios .op-choice.chosen{background:var(--green);border-color:var(--green);color:#fff}
+.negocios .op-choice.chosen{background:var(--commerce-color,var(--green));border-color:var(--commerce-color,var(--green));color:#fff}
 .negocios .op-choice strong,.negocios .op-choice small{display:block}
 .negocios .op-choice strong{font-size:19px;font-weight:760;line-height:1.14;letter-spacing:-.02em}
 .negocios .op-choice small{color:var(--muted);font-size:12.5px;margin-top:4px}

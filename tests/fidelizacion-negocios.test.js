@@ -46,3 +46,18 @@ test('la identidad acepta solo HTTPS y hexadecimal y el operador tiene dos desti
   assert.match(navButtons('admin', 'inicio'), /data-page="configuracion"/);
   assert.doesNotMatch(navButtons('operador', 'operaciones', true), /configuracion|recompensas|inicio/);
 });
+
+test('la paleta válida se aplica al resumen y las acciones comerciales', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/fidelizacion/negocios.css', import.meta.url), 'utf8');
+  const operator = await readFile(new URL('../src/fidelizacion/operator.js', import.meta.url), 'utf8');
+  for (const color of ['#234652', '#684a36']) {
+    assert.equal(colorHex(color), color);
+    assert.match(businessBadge({ tenantColor: color }), new RegExp(color));
+  }
+  assert.ok(operator.includes('--commerce-color:'));
+  for (const selector of ['.negocios .summary{', '.negocios .btn.primary{', '.negocios .op-choice.chosen{']) {
+    const rule = css.slice(css.indexOf(selector)).split('}')[0];
+    assert.ok(rule.includes('background:var(--commerce-color,var(--green))'));
+  }
+});

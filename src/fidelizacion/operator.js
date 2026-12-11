@@ -32,7 +32,7 @@ import { loadCheckIns, startCheckInPolling } from './check-in.js';
 import { redeemRewardName } from './client-contracts.js';
 import { mountRewardsAdmin } from './rewards-admin.js';
 import { mountBusinessSettings } from './negocios-settings.js';
-import { businessBadge, cardTitle, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, staffPages } from './negocios-view.js';
+import { businessBadge, cardTitle, colorHex, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, palettes, staffPages } from './negocios-view.js';
 import './styles.css';
 import './negocios.css';
 
@@ -113,8 +113,10 @@ function renderPanel() {
   const access = state.access;
   const admin = access.role === 'admin';
   const badge = businessBadge(access);
+  const themeColor = palettes.some((palette) => palette.color === colorHex(access.tenantColor))
+    ? colorHex(access.tenantColor) : '';
   root.innerHTML = `
-    <div class="negocios" lang="es-AR">
+    <div class="negocios" lang="es-AR" ${themeColor ? `style="--commerce-color:${themeColor}"` : ''}>
       <a class="skip" href="#contenido">Ir al contenido</a>
       <header class="top">
         <div class="brand"><span class="brand-ring" aria-hidden="true"></span><span class="word">NEXAR</span>
