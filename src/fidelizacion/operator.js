@@ -547,6 +547,9 @@ async function synchronizeAccountById(accountId) {
       const [account] = await listCustomers(client, '', 0, 1, accountId);
       if (!account) throw new Error('La cuenta ya no está disponible.');
       const operations = await listPendingOperations(client, account.account_id);
+      state.customers = state.customers.map((customer) =>
+        customer.account_id === account.account_id ? account : customer,
+      );
       state.account = account;
       state.operations = operations;
     },
