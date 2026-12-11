@@ -1,4 +1,4 @@
-import { NEXAR_FAVICON_DATA_URI } from '../brand/assets.js';
+import { NEXAR_FAVICON_DATA_URI, NEXAR_LOGO_DATA_URI } from '../brand/assets.js';
 import { getSupabaseClient } from '../supabase/client.js';
 import { passwordCallbackUrl } from './operator-password.js';
 import {
@@ -119,7 +119,7 @@ function renderPanel() {
     <div class="negocios" lang="es-AR" ${themeColor ? `style="--commerce-color:${themeColor}"` : ''}>
       <a class="skip" href="#contenido">Ir al contenido</a>
       <header class="top">
-        <div class="brand"><span class="brand-ring" aria-hidden="true"></span><span class="word">NEXAR</span>
+        <div class="brand"><img class="corporate-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" />
           <span class="brand-name">Fidelización <b>Negocios</b></span></div>
         <details class="profile-menu"><summary class="role">${icon(admin ? 'settings' : 'activity', 15)}
           ${admin ? 'Administrador' : 'Operador'} <span aria-hidden="true">⌄</span></summary>

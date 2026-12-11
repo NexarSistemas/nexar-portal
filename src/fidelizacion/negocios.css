@@ -1,4 +1,4 @@
-.negocios{--ink:#192d28;--green:#183e34;--gold:#e8c888;--muted:#52645a;--paper:#f7f5ef;--white:#fffdfa;--line:#dedfd5;--sage:#dbe7d8;--wash:#eaf0e7;--sand:#f2e8d3;--card-radius:17px;background:var(--paper);color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100dvh;text-rendering:optimizeLegibility}
+.negocios{--ink:#192d28;--green:var(--commerce-color,#183e34);--gold:#e8c888;--muted:#52645a;--paper:#f7f5ef;--white:#fffdfa;--line:#dedfd5;--sage:#dbe7d8;--wash:#eaf0e7;--sand:#f2e8d3;--card-radius:17px;background:var(--paper);color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100dvh;text-rendering:optimizeLegibility}
 .negocios *{box-sizing:border-box}
 .negocios h1,.negocios h2,.negocios h3,.negocios p,.negocios ol,.negocios ul{margin:0}
 .negocios ul,.negocios ol{list-style:none;padding:0}
@@ -17,7 +17,7 @@
 .negocios .skip:focus{position:absolute;z-index:90;top:7px;left:12px;padding:12px;background:var(--green);color:white}
 .negocios .top{height:74px;background:var(--white);border-bottom:1px solid var(--line);padding:0 32px;display:flex;justify-content:space-between;align-items:center;gap:14px}
 .negocios .brand,.negocios .top-right{display:flex;align-items:center;gap:10px;min-width:0}
-.negocios .brand-ring{width:17px;height:17px;border-radius:50%;border:3px solid #b38a3e;flex:none}
+.negocios .corporate-logo{display:block;width:90px;height:44px;object-fit:contain;flex:none}
 .negocios .word{font-size:14px;letter-spacing:.15em;font-weight:850}
 .negocios .brand-name{color:var(--muted);font-size:14px;border-left:1px solid var(--line);padding-left:12px;white-space:nowrap}
 .negocios .brand-name b{font-weight:730;color:var(--green)}
@@ -40,7 +40,7 @@
 .negocios .intro p{font-size:15px}
 .negocios .btn{display:inline-flex;min-height:45px;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:9px 15px;border-radius:10px;border:1px solid transparent;color:var(--green);font-weight:740;line-height:1.22}
 .negocios .btn.primary{background:var(--commerce-color,var(--green));color:#fff}
-.negocios .btn.primary:hover:not(:disabled){background:#28584a}
+.negocios .btn.primary:hover:not(:disabled){filter:brightness(1.12)}
 .negocios .btn.neutral,.negocios .icon-btn{background:var(--white);border-color:var(--line)}
 .negocios .btn.neutral:hover:not(:disabled),.negocios .icon-btn:hover{background:var(--wash)}
 .negocios .summary{background:var(--commerce-color,var(--green));color:#fff;border:1px solid var(--commerce-color,var(--green));border-radius:20px;padding:22px;margin-bottom:19px}
@@ -48,7 +48,7 @@
 .negocios .summary .overline{color:var(--gold);margin-bottom:6px}
 .negocios .summary h2{font-size:23px;font-weight:760}
 .negocios .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.negocios .metrics article{background:#285346;border:1px solid #476e5d;min-width:0;border-radius:13px;padding:14px 15px 12px}
+.negocios .metrics article{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);min-width:0;border-radius:13px;padding:14px 15px 12px}
 .negocios .metrics article svg{color:var(--gold)}
 .negocios .metrics article strong{display:block;color:#fff;font-size:33px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.07;margin:5px 0 3px}
 .negocios .metrics article span{display:block;font-size:14px;font-weight:720}
@@ -142,7 +142,7 @@
 @media (max-width:1030px){.negocios .structure{grid-template-columns:180px minmax(0,1fr)}.negocios .work{padding-inline:25px}.negocios .op-choice{gap:9px;padding-inline:11px}.negocios .op-choice strong{font-size:17px}}
 @media (max-width:770px){
   .negocios .structure{display:block;min-height:0}.negocios .rail{display:none}.negocios .top{height:61px;padding:0 14px;gap:7px}
-  .negocios .brand{gap:6px}.negocios .brand-ring{width:13px;height:13px;border-width:2px}.negocios .word{font-size:11px;letter-spacing:.10em}
+  .negocios .brand{gap:6px}.negocios .corporate-logo{width:73px;height:39px}
   .negocios .brand-name{font-size:11px;padding-left:7px;line-height:1.12;white-space:normal}.negocios .brand-name b{display:block}
   .negocios .top-right{gap:5px}.negocios .role{font-size:10.5px;padding:4px 7px}.negocios .role svg{display:none}
   .negocios .work{padding:12px 12px calc(82px + env(safe-area-inset-bottom))}.negocios .mobile-store{display:flex;align-items:center;gap:7px;margin:0 0 12px;font-size:13px}
