@@ -27,6 +27,8 @@ import {
 } from './earn-flow.js';
 import { createCommerceQrImage } from './qr.js';
 import { loadCheckIns, startCheckInPolling } from './check-in.js';
+import { redeemRewardName } from './client-contracts.js';
+import { openRewardsAdmin } from './rewards-admin.js';
 import './styles.css';
 
 const root = document.querySelector('#app');
@@ -102,6 +104,7 @@ function renderPanel() {
           <h1>Gestión de puntos y canjes</h1>
           <p class="fidelity-muted">Buscá una cuenta por email para acreditar puntos o gestionar sus canjes pendientes.</p>
         </section>
+        ${state.access.role === 'admin' ? '<button class="fidelity-button fidelity-button-quiet" id="manage-rewards" type="button">Gestionar recompensas</button>' : ''}
         ${renderCommerceQr()}
         ${renderNotice()}
         ${checkInEnabled ? '<section class="fidelity-card" id="check-ins" aria-live="polite"></section>' : ''}
@@ -225,8 +228,7 @@ function renderOperations() {
   }
   return `<div class="fidelity-operation-list">${state.operations.map((operation, index) => {
     const view = operationPresentation(operation);
-    const reward = Array.isArray(operation.reward) ? operation.reward[0] : operation.reward;
-    const title = operation.tipo === 'earn' ? 'Acreditación' : (reward?.nombre || 'Canje de recompensa');
+    const title = operation.tipo === 'earn' ? 'Acreditación' : redeemRewardName(operation);
     return `
       <article class="fidelity-operation">
         <div class="fidelity-operation-copy">
@@ -249,6 +251,7 @@ function renderNotice() {
 
 function bindPanelEvents() {
   root.querySelector('#logout').addEventListener('click', logout);
+  root.querySelector('#manage-rewards')?.addEventListener('click', () => openRewardsAdmin(client));
   root.querySelector('#search-form').addEventListener('submit', handleSearch);
   root.querySelector('#customers-form').addEventListener('submit', (event) => {
     event.preventDefault();

@@ -59,7 +59,7 @@ export async function listClientRewards(client, tenantId) {
 export async function listClientMovements(client, accountId) {
   const { data, error } = await client
     .from('fidelizacion_point_movements')
-    .select('tipo,puntos,descripcion,fecha,operation:fidelizacion_operations(reward:fidelizacion_rewards(nombre))')
+    .select('tipo,puntos,descripcion,fecha,operation:fidelizacion_operations(reward_nombre)')
     .eq('account_id', accountId)
     .order('fecha', { ascending: false })
     .limit(50);
@@ -81,7 +81,7 @@ export async function getClientBalance(client, accountId) {
 export async function listClientOperations(client, accountId) {
   const { data, error } = await client
     .from('fidelizacion_operations')
-    .select('id,tipo,estado,puntos,expires_at,created_at,reward:fidelizacion_rewards(nombre)')
+    .select('id,tipo,estado,puntos,expires_at,created_at,reward_nombre')
     .eq('account_id', accountId)
     .in('estado', ['pending_customer', 'pending_staff'])
     .order('created_at', { ascending: false });

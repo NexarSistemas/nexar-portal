@@ -114,7 +114,7 @@ $$;
 
 reset role;
 
--- Staff A: ve todas las filas de su tenant y ninguna del tenant B.
+-- Staff A: ve su membresía y las operaciones pendientes de su comercio.
 select set_config(
   'request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000000003","role":"authenticated"}',
@@ -125,12 +125,12 @@ set local role authenticated;
 do $$
 begin
   if (select count(*) from public.fidelizacion_tenants) <> 1
-    or (select count(*) from public.fidelizacion_accounts) <> 2
+    or (select count(*) from public.fidelizacion_accounts) <> 0
     or (select count(*) from public.fidelizacion_staff) <> 1
-    or (select count(*) from public.fidelizacion_rewards) <> 1
-    or (select count(*) from public.fidelizacion_operations) <> 3
-    or (select count(*) from public.fidelizacion_point_movements) <> 3
-    or (select count(*) from public.fidelizacion_redemptions) <> 1
+    or (select count(*) from public.fidelizacion_rewards) <> 0
+    or (select count(*) from public.fidelizacion_operations) <> 0
+    or (select count(*) from public.fidelizacion_point_movements) <> 0
+    or (select count(*) from public.fidelizacion_redemptions) <> 0
   then
     raise exception 'RLS no aisla correctamente al staff del tenant A.';
   end if;
@@ -157,11 +157,11 @@ set local role authenticated;
 do $$
 begin
   if (select count(*) from public.fidelizacion_tenants) <> 1
-    or (select count(*) from public.fidelizacion_accounts) <> 1
+    or (select count(*) from public.fidelizacion_accounts) <> 0
     or (select count(*) from public.fidelizacion_staff) <> 1
-    or (select count(*) from public.fidelizacion_rewards) <> 1
-    or (select count(*) from public.fidelizacion_operations) <> 1
-    or (select count(*) from public.fidelizacion_point_movements) <> 1
+    or (select count(*) from public.fidelizacion_rewards) <> 0
+    or (select count(*) from public.fidelizacion_operations) <> 0
+    or (select count(*) from public.fidelizacion_point_movements) <> 0
     or (select count(*) from public.fidelizacion_redemptions) <> 0
   then
     raise exception 'RLS no aisla correctamente al staff operador del tenant B.';
