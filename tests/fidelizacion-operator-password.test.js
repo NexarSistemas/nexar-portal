@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   authorizePasswordLink,
   invalidPasswordLink,
+  passwordCallbackUrl,
   passwordPageUrl,
   readPasswordLink,
   requestOperatorPassword,
@@ -15,7 +16,9 @@ const validStaff = [{ rol: 'operador', tenant: {
   activo: true, nombre: 'Comercio', public_qr_code: 'A'.repeat(32),
 } }];
 
-function mock({ rows = validStaff, token = 'callback', currentUser = 'operator' } = {}) {
+const recoveryLink = { type: 'recovery', accessToken: 'callback', refreshToken: 'refresh' };
+
+function mock({ rows = validStaff, token = 'callback', currentUser = 'operator', refreshError } = {}) {
   const events = [];
   const query = {
     select() { return this; }, eq() { return this; }, in() { return this; },
@@ -24,8 +27,15 @@ function mock({ rows = validStaff, token = 'callback', currentUser = 'operator' 
   return { events, client: {
     from: () => query,
     auth: {
-      getSession: async () => ({ data: { session: { access_token: token, user: { id: 'operator' } } } }),
-      getUser: async () => ({ data: { user: { id: currentUser } } }),
+      getUser: async (jwt) => jwt && jwt !== token
+        ? { error: new Error('invalid token') }
+        : { data: { user: { id: jwt ? 'operator' : currentUser } } },
+      refreshSession: async () => ({
+        error: refreshError, data: { session: { user: { id: 'operator' } } },
+      }),
+      verifyOtp: async () => ({
+        data: { user: { id: 'operator' }, session: { user: { id: 'operator' } } },
+      }),
       updateUser: async () => { events.push('update'); return { error: null }; },
     },
   } };
@@ -45,21 +55,33 @@ test('solicita recuperación HTTPS y mantiene el mismo mensaje ante errores de A
 
 test('acepta los fragmentos de invitación y recuperación; descarta enlaces incompletos o con error', () => {
   for (const type of ['invite', 'recovery']) {
-    assert.equal(readPasswordLink(page + '#type=' + type + '&access_token=callback&refresh_token=refresh'), 'callback');
+    assert.deepEqual(readPasswordLink(page + '#type=' + type + '&access_token=callback&refresh_token=refresh'),
+      { ...recoveryLink, type });
   }
   for (const suffix of ['', '#type=recovery', '#type=signup&access_token=callback&refresh_token=refresh',
+    '#type=invite&access_token=callback&refresh_token=refresh&token_hash=hash',
     '?error_code=otp_expired#type=invite&access_token=callback&refresh_token=refresh',
     '#error=access_denied&error_code=otp_expired']) {
     assert.equal(readPasswordLink(page + suffix), null);
   }
 });
 
+test('envía el callback de contraseña a la página fija y conserva el login normal', () => {
+  assert.equal(passwordCallbackUrl(login), null);
+  assert.equal(passwordCallbackUrl(login + '#type=magiclink&access_token=callback'), null);
+  assert.equal(passwordCallbackUrl(login + '?error_code=otp_expired'), page);
+  assert.equal(passwordCallbackUrl(login + '?redirect_to=https://evil.example/#type=invite&token_hash=hash'),
+    page + '#type=invite&token_hash=hash');
+});
+
 test('rechaza sesión previa, sesión de otro usuario y cuentas ajenas al panel', async () => {
   await assert.rejects(authorizePasswordLink(mock().client, null), { message: invalidPasswordLink });
-  await assert.rejects(authorizePasswordLink(mock({ token: 'previous' }).client, 'callback'), { message: invalidPasswordLink });
-  await assert.rejects(authorizePasswordLink(mock({ currentUser: 'other' }).client, 'callback'), { message: invalidPasswordLink });
-  await assert.rejects(authorizePasswordLink(mock({ rows: [] }).client, 'callback'), { name: 'UnauthorizedStaffError' });
-  assert.equal(await authorizePasswordLink(mock().client, 'callback'), 'operator');
+  await assert.rejects(authorizePasswordLink(mock({ token: 'previous' }).client, recoveryLink), { message: invalidPasswordLink });
+  await assert.rejects(authorizePasswordLink(mock({ currentUser: 'other' }).client, recoveryLink), { message: invalidPasswordLink });
+  await assert.rejects(authorizePasswordLink(mock({ refreshError: new Error('used') }).client, recoveryLink), { message: invalidPasswordLink });
+  await assert.rejects(authorizePasswordLink(mock({ rows: [] }).client, recoveryLink), { name: 'UnauthorizedStaffError' });
+  assert.equal(await authorizePasswordLink(mock().client, recoveryLink), 'operator');
+  assert.equal(await authorizePasswordLink(mock().client, { type: 'invite', tokenHash: 'hash' }), 'operator');
 });
 
 test('vuelve a validar sesión y rol antes de guardar una contraseña válida y confirmada', async () => {

@@ -1,5 +1,5 @@
 import { NEXAR_LOGO_DATA_URI } from '../brand/assets.js';
-import { getSupabaseClient } from '../supabase/client.js';
+import { createPasswordClient } from '../supabase/client.js';
 import { UnauthorizedStaffError } from './contracts.js';
 import {
   authorizePasswordLink,
@@ -30,7 +30,7 @@ function render() {
             minlength="${minimumPasswordLength}" required />
           <button class="fidelity-button fidelity-button-primary" type="submit">Guardar contraseña</button>
         </form>
-        <a href="../login/">Volver al ingreso</a>
+        <a href="../login/?password=recover">Volver al ingreso</a>
       </section>
     </main>`;
 }
@@ -42,17 +42,16 @@ async function start() {
   let client;
   let userId;
   try {
-    const accessToken = readPasswordLink(window.location.href);
-    if (!accessToken) throw new Error(invalidPasswordLink);
-    client = getSupabaseClient();
-    userId = await authorizePasswordLink(client, accessToken);
+    const link = readPasswordLink(window.location.href);
+    window.history.replaceState(null, '', window.location.pathname);
+    if (!link) throw new Error(invalidPasswordLink);
+    client = createPasswordClient();
+    userId = await authorizePasswordLink(client, link);
     status.textContent = '';
     form.hidden = false;
   } catch (error) {
     status.textContent = error instanceof UnauthorizedStaffError ? unauthorized : invalidPasswordLink;
     return;
-  } finally {
-    window.history.replaceState(null, '', window.location.pathname);
   }
 
   form.addEventListener('submit', async (event) => {
@@ -64,7 +63,8 @@ async function start() {
     try {
       await updateOperatorPassword(client, userId, values.get('password'), values.get('confirmation'));
       form.reset();
-      window.location.replace('../operador/');
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      window.location.replace('../login/?password=updated');
     } catch (error) {
       status.textContent = error instanceof UnauthorizedStaffError ? unauthorized : error.message;
       if (error instanceof UnauthorizedStaffError || error.message === invalidPasswordLink) {

@@ -1,5 +1,6 @@
 import { NEXAR_FAVICON_DATA_URI, NEXAR_LOGO_DATA_URI } from '../brand/assets.js';
 import { getSupabaseClient } from '../supabase/client.js';
+import { passwordCallbackUrl } from './operator-password.js';
 import {
   cancelRedeem,
   confirmRedeem,
@@ -439,6 +440,8 @@ async function logout() {
 }
 
 async function start() {
+  const callback = passwordCallbackUrl(window.location.href);
+  if (callback) return window.location.replace(callback);
   addFavicon();
   renderLoading();
   try {
