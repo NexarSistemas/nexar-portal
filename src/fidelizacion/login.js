@@ -9,6 +9,7 @@ import {
 import { UnauthorizedStaffError } from './contracts.js';
 import { passwordCallbackUrl, requestOperatorPassword } from './operator-password.js';
 import './styles.css';
+import './pwa.js';
 
 const root = document.querySelector('#app');
 let client;
