@@ -28,6 +28,7 @@ import {
   runSuccessfulRefresh,
 } from './earn-flow.js';
 import { createCommerceQrImage } from './qr.js';
+import { downloadQrPoster } from './qr-poster.js';
 import { loadCheckIns, startCheckInPolling } from './check-in.js';
 import { redeemRewardName } from './client-contracts.js';
 import { mountRewardsAdmin } from './rewards-admin.js';
@@ -379,9 +380,24 @@ function bindPanelEvents() {
     }
     if (button.id === 'retry-summary') void loadSummary();
     if (button.id === 'commerce-qr') {
-      openSheet(root.firstElementChild, 'QR del comercio', `
+      const dialog = openSheet(root.firstElementChild, 'QR del comercio', `
         <img class="qr-image" src="${state.commerceQrImage}" alt="Código QR estático de ${escapeHtml(state.access.tenantName)}" />
-        <a class="btn neutral" href="${escapeHtml(state.commerceQrUrl)}">Abrir enlace del QR</a>`);
+        <p>Descargá el QR de ${escapeHtml(state.access.tenantName)} para compartir o imprimir.</p>
+        <div class="inline-actions"><button class="btn primary" type="button" data-download="png">Descargar PNG</button>
+        <button class="btn neutral" type="button" data-download="pdf">Descargar PDF</button></div>
+        <p role="alert" class="qr-download-error"></p>`);
+      dialog.querySelectorAll('[data-download]').forEach((download) => download.addEventListener('click', async () => {
+        const buttons = dialog.querySelectorAll('[data-download]');
+        buttons.forEach((item) => { item.disabled = true; });
+        dialog.querySelector('.qr-download-error').textContent = '';
+        try {
+          await downloadQrPoster({ access: state.access, qrImage: state.commerceQrImage, checkInEnabled }, download.dataset.download);
+        } catch {
+          dialog.querySelector('.qr-download-error').textContent = 'No pudimos generar la descarga. Intentá nuevamente.';
+        } finally {
+          buttons.forEach((item) => { item.disabled = false; });
+        }
+      }));
     }
     if (button.dataset.customer !== undefined) {
       const row = state.customers[Number(button.dataset.customer)];
