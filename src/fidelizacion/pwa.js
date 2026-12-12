@@ -7,6 +7,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       let notice;
       const showUpdate = () => {
         if (!registration.waiting || notice) return;
+        const expectedWorker = registration.waiting;
         notice = document.createElement('aside');
         notice.className = 'pwa-update';
         notice.setAttribute('role', 'status');
@@ -17,12 +18,19 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
           notice = null;
         });
         notice.querySelector('[data-update]').addEventListener('click', () => {
-          const waiting = registration.waiting;
-          if (!waiting) return;
-          waiting.addEventListener('statechange', () => {
-            if (waiting.state === 'activated') window.location.reload();
-          });
-          waiting.postMessage('ACTUALIZAR');
+          if (expectedWorker.state === 'activated' ||
+              (expectedWorker.state === 'redundant' && registration.active && registration.active !== navigator.serviceWorker.controller)) {
+            window.location.reload();
+            return;
+          }
+          const reloadWhenActive = () => {
+            if (expectedWorker.state === 'activated') {
+              expectedWorker.removeEventListener('statechange', reloadWhenActive);
+              window.location.reload();
+            }
+          };
+          expectedWorker.addEventListener('statechange', reloadWhenActive);
+          if (registration.waiting === expectedWorker) expectedWorker.postMessage('ACTUALIZAR');
         });
       };
       showUpdate();
