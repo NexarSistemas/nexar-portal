@@ -35,6 +35,7 @@ import { mountBusinessSettings } from './negocios-settings.js';
 import { businessBadge, cardTitle, colorHex, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, palettes, staffPages } from './negocios-view.js';
 import './styles.css';
 import './negocios.css';
+import './pwa.js';
 
 const root = document.querySelector('#app');
 const checkInEnabled = import.meta.env.VITE_CHECK_IN_QR_ENABLED === 'true';

@@ -210,3 +210,17 @@ button,input{font:inherit}
   .fidelity-card{padding:16px}
   .fidelity-operation-actions{flex-direction:column}
 }
+.pwa-update {
+  position: fixed;
+  z-index: 10000;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: 24rem;
+  padding: 1rem;
+  background: #fff;
+  color: #183e34;
+  border: 1px solid #183e34;
+  border-radius: .5rem;
+  box-shadow: 0 4px 18px #0003;
+}
+.pwa-update button { margin: .25rem .5rem .25rem 0; padding: .5rem; }
