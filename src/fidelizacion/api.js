@@ -45,7 +45,7 @@ export async function signOutFidelizacion(client) {
 export async function resolveStaffAccess(client, userId) {
   const { data, error } = await client
     .from('fidelizacion_staff')
-    .select('rol,tenant:fidelizacion_tenants!inner(nombre,activo,public_qr_code)')
+    .select('rol,tenant:fidelizacion_tenants!inner(id,nombre,activo,public_qr_code,logo_url,color_primario)')
     .eq('user_id', userId)
     .eq('activo', true)
     .eq('tenant.activo', true)
@@ -113,6 +113,25 @@ export async function cancelRedeem(client, operationId) {
 
 export async function listCheckIns(client) {
   const { data, error } = await client.rpc('fidelizacion_listar_check_in_staff');
+  if (error) throw new Error(READ_ERROR);
+  return data ?? [];
+}
+
+export async function loadBusinessSummary(client) {
+  const { data, error } = await client.rpc('fidelizacion_resumen_admin');
+  if (error || !data || !Array.isArray(data.recompensas)) throw new Error(READ_ERROR);
+  return data;
+}
+
+export async function listCommerceQueue(client, tenantId) {
+  if (!tenantId) throw new Error(READ_ERROR);
+  const { data, error } = await client.from('fidelizacion_operations')
+    .select('account_id,id,tipo,estado,puntos,reward_nombre,expires_at')
+    .eq('tenant_id', tenantId)
+    .in('estado', ['pending_customer', 'pending_staff'])
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order('created_at', { ascending: false })
+    .limit(12);
   if (error) throw new Error(READ_ERROR);
   return data ?? [];
 }

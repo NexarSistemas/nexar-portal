@@ -1,0 +1,210 @@
+.negocios{--ink:#192d28;--green:var(--commerce-color,#183e34);--gold:#e8c888;--muted:#52645a;--paper:#f7f5ef;--white:#fffdfa;--line:#dedfd5;--sage:#dbe7d8;--wash:#eaf0e7;--sand:#f2e8d3;--card-radius:17px;background:var(--paper);color:var(--ink);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100dvh;text-rendering:optimizeLegibility}
+.negocios *{box-sizing:border-box}
+.negocios h1,.negocios h2,.negocios h3,.negocios p,.negocios ol,.negocios ul{margin:0}
+.negocios ul,.negocios ol{list-style:none;padding:0}
+.negocios button,.negocios input,.negocios textarea{font:inherit}
+.negocios button{cursor:pointer}
+.negocios button:disabled{cursor:not-allowed;opacity:.55}
+.negocios button:focus-visible,.negocios input:focus-visible,.negocios textarea:focus-visible,.negocios a:focus-visible{outline:3px solid #775111;outline-offset:3px}
+.negocios h1{font-size:clamp(32px,4vw,45px);line-height:1.06;font-weight:780;letter-spacing:-.045em;margin:3px 0 9px}
+.negocios h2{font-size:17px;line-height:1.22;font-weight:760;letter-spacing:-.02em}
+.negocios h3{font-size:16px;line-height:1.25;font-weight:750}
+.negocios p{color:var(--muted)}
+.negocios strong{font-weight:730}
+.negocios .quiet{color:var(--muted)}
+.negocios .empty{padding:12px 0}
+.negocios .sr-only,.negocios .skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.negocios .skip:focus{position:absolute;z-index:90;top:7px;left:12px;padding:12px;background:var(--green);color:white}
+.negocios .top{height:74px;background:var(--white);border-bottom:1px solid var(--line);padding:0 32px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.negocios .brand,.negocios .top-right{display:flex;align-items:center;gap:10px;min-width:0}
+.negocios .corporate-logo{display:block;width:90px;height:44px;object-fit:contain;flex:none}
+.negocios .word{font-size:14px;letter-spacing:.15em;font-weight:850}
+.negocios .brand-name{color:var(--muted);font-size:14px;border-left:1px solid var(--line);padding-left:12px;white-space:nowrap}
+.negocios .brand-name b{font-weight:730;color:var(--green)}
+.negocios .role,.negocios .status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid #d2ded2;background:var(--wash);border-radius:8px;padding:5px 10px;color:var(--green);font-size:12px;font-weight:730}
+.negocios .structure{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100dvh - 74px)}
+.negocios .rail{background:var(--white);border-right:1px solid var(--line);padding:28px 15px}
+.negocios .retailer{display:flex;gap:10px;align-items:center;padding:0 8px 22px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.negocios .retailer > div{min-width:0}
+.negocios .retailer strong{display:block;margin-top:3px;overflow-wrap:anywhere}
+.negocios .shop-icon{display:inline-grid;place-items:center;flex:none;width:41px;height:41px;border-radius:12px;color:var(--gold);overflow:hidden}
+.negocios .shop-icon img{width:100%;height:100%;object-fit:cover}
+.negocios .overline{font-size:11px;font-weight:800;letter-spacing:.10em;display:block;color:var(--muted);line-height:1.35;text-decoration:none}
+.negocios .rail nav{display:flex;flex-direction:column;gap:5px}
+.negocios .rail nav button,.negocios .mobile-nav button{border:0;background:transparent;color:var(--muted);font-weight:660;display:flex;align-items:center;gap:11px;border-radius:10px;min-height:46px;text-align:left;padding:0 11px}
+.negocios .rail nav button[aria-current],.negocios .mobile-nav button[aria-current]{background:var(--wash);color:var(--green);font-weight:800}
+.negocios .rail nav button:hover,.negocios .mobile-nav button:hover{background:var(--wash)}
+.negocios .work{width:100%;max-width:1300px;padding:34px clamp(24px,3.3vw,54px) 20px;margin:0 auto;min-width:0}
+.negocios .mobile-store,.negocios .mobile-nav{display:none}
+.negocios .intro{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:2px 0 26px}
+.negocios .intro p{font-size:15px}
+.negocios .btn{display:inline-flex;min-height:45px;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:9px 15px;border-radius:10px;border:1px solid transparent;color:var(--green);font-weight:740;line-height:1.22}
+.negocios .btn.primary{background:var(--commerce-color,var(--green));color:#fff}
+.negocios .btn.primary:hover:not(:disabled){filter:brightness(1.12)}
+.negocios .btn.neutral,.negocios .icon-btn{background:var(--white);border-color:var(--line)}
+.negocios .btn.neutral:hover:not(:disabled),.negocios .icon-btn:hover{background:var(--wash)}
+.negocios .summary{background:var(--commerce-color,var(--green));color:#fff;border:1px solid var(--commerce-color,var(--green));border-radius:20px;padding:22px;margin-bottom:19px}
+.negocios .summary-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:17px}
+.negocios .summary .overline{color:var(--gold);margin-bottom:6px}
+.negocios .summary h2{font-size:23px;font-weight:760}
+.negocios .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.negocios .metrics article{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);min-width:0;border-radius:13px;padding:14px 15px 12px}
+.negocios .metrics article svg{color:var(--gold)}
+.negocios .metrics article strong{display:block;color:#fff;font-size:33px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.07;margin:5px 0 3px}
+.negocios .metrics article span{display:block;font-size:14px;font-weight:720}
+.negocios .metrics article small{display:block;font-size:11.5px;color:#e0eae2;margin-top:3px;line-height:1.35}
+.negocios .dash-grid,.negocios .ops-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:17px;align-items:start}
+.negocios .card{background:var(--white);border:1px solid var(--line);border-radius:var(--card-radius);padding:17px;min-width:0}
+.negocios .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.negocios .card-head > div{min-width:0}
+.negocios .card-head p{margin-top:4px;font-size:12px;line-height:1.35}
+.negocios .tile-icon,.negocios .trend-icon{flex:none;display:inline-grid;place-items:center;background:var(--wash);color:var(--green);width:39px;height:39px;border-radius:10px}
+.negocios .rankings li,.negocios .presence li button{display:flex;align-items:center;gap:9px;min-height:47px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.negocios .rankings li:last-child,.negocios .presence li:last-child button{border-bottom:0}
+.negocios .rank-no{width:25px;height:25px;background:var(--sand);display:inline-grid;place-items:center;border-radius:7px;color:#593d13;font-size:11px;font-weight:800;flex:none}
+.negocios .rankings strong{flex:1}
+.negocios .count{font-size:12px;color:var(--muted);white-space:nowrap}
+.negocios .presence li button{width:100%;text-align:left;color:var(--ink);background:none;border-width:0 0 1px}
+.negocios .presence li button:hover,.negocios .trend:hover,.negocios .list-client:hover{background:var(--wash);border-radius:8px}
+.negocios .presence li button strong{flex:1}
+.negocios .presence li button small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.negocios .avatar{width:35px;height:35px;display:inline-grid;place-items:center;background:var(--sage);color:var(--green);border-radius:50%;flex:none;font-size:12px;font-weight:800}
+.negocios .avatar.small{width:29px;height:29px;font-size:10px}
+.negocios .callout{display:flex;align-items:center;gap:10px;width:100%;min-height:68px;margin:17px 0 0;padding:11px 15px;text-align:left;border:1px solid var(--line);border-radius:13px;background:#f1eee2;color:var(--green)}
+.negocios .callout:hover{background:var(--wash)}
+.negocios .callout > span:nth-child(2){flex:1}
+.negocios .callout small,.negocios .callout strong{display:block}
+.negocios .callout small{color:var(--muted)}
+.negocios .op-actions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.negocios .op-choice{display:flex;align-items:center;text-align:left;gap:13px;min-width:0;min-height:94px;padding:15px;border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:16px}
+.negocios .op-choice:not(.chosen):hover{border-color:#527a66;background:var(--wash)}
+.negocios .op-choice.chosen{background:var(--commerce-color,var(--green));border-color:var(--commerce-color,var(--green));color:#fff}
+.negocios .op-choice strong,.negocios .op-choice small{display:block}
+.negocios .op-choice strong{font-size:19px;font-weight:760;line-height:1.14;letter-spacing:-.02em}
+.negocios .op-choice small{color:var(--muted);font-size:12.5px;margin-top:4px}
+.negocios .op-choice.chosen small{color:#deebe1}
+.negocios .op-choice > span:nth-child(2){flex:1}
+.negocios .op-choice > svg{flex:none}
+.negocios .op-icon{width:47px;height:47px;border-radius:12px;background:var(--sage);color:var(--green);display:inline-grid;place-items:center;flex:none}
+.negocios .op-choice.chosen .op-icon{background:var(--gold);color:var(--green)}
+.negocios .side-list{display:flex;flex-direction:column;gap:15px}
+.negocios .search-row{display:flex;align-items:center;gap:8px;border:1px solid #b7c3b5;border-radius:10px;min-height:48px;padding:0 10px;color:var(--green);margin-bottom:8px}
+.negocios .search-row input{min-width:0;width:100%;background:transparent;border:0;outline:0!important;height:44px;color:var(--ink)}
+.negocios .search-row input::placeholder{color:var(--muted)}
+.negocios .search-row:focus-within{outline:3px solid #775111;outline-offset:2px}
+.negocios .list-client,.negocios .trend{width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;background:none;text-align:left;color:var(--ink);padding:6px 2px;font-size:13px}
+.negocios .list-client:last-child,.negocios .trend:last-child{border-bottom:0}
+.negocios .list-client.selected{background:var(--wash);border-radius:8px}
+.negocios .list-client .client-meta,.negocios .trend > span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.28}
+.negocios .list-client small,.negocios .trend small{font-size:11.5px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.negocios .client-points{color:var(--green);font-size:11.5px;font-weight:720;white-space:nowrap}
+.negocios .trend-icon{width:34px;height:34px;background:var(--sand);color:#593d13}
+.negocios .sub-flow{border-top:1px solid var(--line);margin-top:12px;padding-top:13px}
+.negocios .flow-head p{font-size:13px;margin:4px 0 11px}
+.negocios .input-action,.negocios .inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.negocios .input-action{margin-top:5px}
+.negocios .input-action input{flex:1;min-width:110px}
+.negocios .sub-flow label,.negocios .settings label,.negocios .edit-form label,.negocios legend{font-size:13px;font-weight:730}
+.negocios .redeem-detail{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid #d2ded2;background:var(--wash);border-radius:10px;margin-bottom:10px}
+.negocios .redeem-detail span{margin-left:auto;font-size:12px}
+.negocios input:not([type]),.negocios input[type=number],.negocios textarea{display:block;padding:9px 10px;border:1px solid #b7c3b5;border-radius:9px;min-height:45px;background:#fff;color:var(--ink);width:100%}
+.negocios .narrow{max-width:740px}
+.negocios .inline-alert,.negocios .toast{display:flex;align-items:center;gap:9px;padding:11px 13px;margin:0 0 15px;border-radius:10px;background:var(--sand);border:1px solid #ddccb0;color:#513e20;font-size:13px}
+.negocios .toast{background:var(--wash);border-color:#d0dfce;color:var(--green)}
+.negocios .inline-alert svg,.negocios .toast svg{flex:none}
+.negocios .filters{display:flex;gap:8px;margin-bottom:14px}
+.negocios .filters button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--white);color:var(--green);font-weight:650}
+.negocios .filters button[aria-pressed=true]{background:var(--green);color:#fff}
+.negocios .reward-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
+.negocios .reward-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.negocios .status.paused{background:var(--sand);border-color:#ddccb0;color:#5f4117}
+.negocios .reward-card p{font-size:13px;margin:5px 0 12px}
+.negocios .reward-card > strong{display:block;margin-bottom:11px}
+.negocios .reward-card .btn{padding-inline:10px;font-size:13px}
+.negocios .settings,.negocios .edit-form{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.negocios .settings .card-head{margin-bottom:3px}
+.negocios .settings > .btn{align-self:flex-start;margin-top:5px}
+.negocios .logo-field{display:flex;gap:10px;align-items:center}
+.negocios .logo-field input{min-width:0;max-width:100%;font-size:13px}
+.negocios .settings fieldset{border:0;padding:0;margin:6px 0 0}
+.negocios .palettes{display:flex;flex-wrap:wrap;gap:8px;padding:5px 0}
+.negocios .palettes label{min-height:44px;display:flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px}
+.negocios .palettes i{width:15px;height:15px;border:2px solid;border-radius:50%}
+.negocios .brand-preview{border-radius:11px;padding:14px;display:flex;flex-direction:column}
+.negocios .brand-preview span{font-size:11px;font-weight:750;letter-spacing:.08em}
+.negocios .brand-preview strong{font-size:18px}
+.negocios .sheet{inset:0;margin:auto;position:fixed;border:1px solid var(--line);border-radius:18px;max-width:calc(100vw - 28px);width:450px;max-height:calc(100dvh - 26px);padding:22px;background:var(--white);color:var(--ink);overflow:auto}
+.negocios .sheet::backdrop{background:rgba(14,32,24,.62)}
+.negocios .sheet h2{padding-right:48px;margin-bottom:8px;font-size:23px}
+.negocios .sheet p{margin-bottom:14px}
+.negocios .icon-btn{border:1px solid var(--line);border-radius:9px;width:44px;height:44px;display:inline-grid;place-items:center;color:var(--green)}
+.negocios .sheet-close{position:absolute;right:12px;top:12px}
+@media (max-width:1030px){.negocios .structure{grid-template-columns:180px minmax(0,1fr)}.negocios .work{padding-inline:25px}.negocios .op-choice{gap:9px;padding-inline:11px}.negocios .op-choice strong{font-size:17px}}
+@media (max-width:770px){
+  .negocios .structure{display:block;min-height:0}.negocios .rail{display:none}.negocios .top{height:61px;padding:0 14px;gap:7px}
+  .negocios .brand{gap:6px}.negocios .corporate-logo{width:73px;height:39px}
+  .negocios .brand-name{font-size:11px;padding-left:7px;line-height:1.12;white-space:normal}.negocios .brand-name b{display:block}
+  .negocios .top-right{gap:5px}.negocios .role{font-size:10.5px;padding:4px 7px}.negocios .role svg{display:none}
+  .negocios .work{padding:12px 12px calc(82px + env(safe-area-inset-bottom))}.negocios .mobile-store{display:flex;align-items:center;gap:7px;margin:0 0 12px;font-size:13px}
+  .negocios .mobile-store .shop-icon{width:29px;height:29px;border-radius:8px}
+  .negocios .intro{align-items:flex-start;flex-direction:column;gap:9px;margin:2px 0 14px}.negocios .intro p{font-size:13px;line-height:1.35}
+  .negocios h1{font-size:32px;margin:2px 0 4px}.negocios .intro .btn{font-size:13px;min-height:44px}
+  .negocios .overline{font-size:9.5px}.negocios .summary{padding:11px;border-radius:14px;margin-bottom:11px}.negocios .summary-header{gap:5px;margin-bottom:9px}.negocios .summary h2{font-size:18px}.negocios .summary .overline{margin-bottom:3px}
+  .negocios .metrics{gap:5px}.negocios .metrics article{padding:7px 6px;border-radius:8px}.negocios .metrics article svg{width:15px;height:15px}.negocios .metrics article strong{font-size:24px;margin:1px 0 2px}.negocios .metrics article span{font-size:10.5px;line-height:1.2;overflow-wrap:anywhere}.negocios .metrics article small{font-size:9.5px;line-height:1.2}
+  .negocios .dash-grid,.negocios .ops-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}.negocios .card{padding:11px;border-radius:13px}.negocios .card-head{gap:7px;margin-bottom:5px}.negocios .card-head p{font-size:11px;margin-top:2px}
+  .negocios h2{font-size:15px}.negocios .tile-icon{width:32px;height:32px;border-radius:8px}.negocios .rankings li{min-height:35px;padding:3px 0}
+  .negocios .presence li button{min-height:44px;padding:3px 0}.negocios .rankings strong,.negocios .presence li button strong{font-size:12px}
+  .negocios .callout{margin-top:11px;min-height:54px;font-size:12px}
+  .negocios .mobile-nav{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,770px);bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--white);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .negocios .mobile-nav.operator-nav{grid-template-columns:1fr 1fr}
+  .negocios .mobile-nav button{min-height:48px;gap:3px;flex-direction:column;justify-content:center;text-align:center;font-size:9.5px;line-height:1.1;padding:3px 0;white-space:nowrap;border-radius:7px}
+  .negocios .mobile-nav.operator-nav button{font-size:11px}
+  .negocios .ops-intro{flex-direction:row;align-items:flex-start;gap:7px}
+  .negocios .ops-intro .btn{padding:5px 6px;font-size:10.5px;gap:4px;margin-top:7px}
+  .negocios .ops-intro .btn svg{width:15px;height:15px}
+  .negocios .op-actions{gap:7px;margin-bottom:11px}.negocios .op-choice{padding:7px;min-height:65px;gap:5px;border-radius:10px}.negocios .op-icon{width:28px;height:28px;border-radius:7px}.negocios .op-icon svg{width:17px;height:17px}.negocios .op-choice strong{font-size:12.5px}.negocios .op-choice small{font-size:10px;margin-top:2px;line-height:1.18}.negocios .op-choice > svg{display:none}
+  .negocios .search-row{min-height:44px;margin-bottom:4px}.negocios .search-row input{height:42px}.negocios .list-client,.negocios .trend{min-height:45px;font-size:12px}.negocios .list-client small,.negocios .trend small{font-size:10.5px}.negocios .avatar{width:29px;height:29px;font-size:10px}
+  .negocios .side-list{gap:10px}
+}
+@media (max-width:359px){.negocios .top{padding-inline:10px}.negocios .brand-ring{display:none}.negocios .work{padding-inline:9px}.negocios .metrics article{padding-inline:4px}.negocios .metrics article small{font-size:9px}.negocios .mobile-nav button{font-size:8.5px}}
+
+.negocios .client-list,.negocios .queue-list{min-width:0}.negocios .lookup,.negocios .queue{isolation:isolate}.negocios .status.active{color:var(--green)}
+.negocios .profile-menu{position:relative}
+.negocios .profile-menu summary{list-style:none;cursor:pointer;min-height:44px}
+.negocios .profile-menu summary::-webkit-details-marker{display:none}
+.negocios .profile-menu summary:focus-visible{outline:3px solid #775111;outline-offset:3px}
+.negocios .profile-menu > div{z-index:70;position:absolute;right:0;top:calc(100% + 6px);background:var(--white);border:1px solid var(--line);border-radius:11px;padding:5px;width:max-content}
+.negocios .profile-menu > div .btn{border:0}
+@media (max-width:770px){.negocios .metrics article span{font-size:11px}.negocios .profile-menu summary{border-radius:8px}}
+
+.negocios .shop-icon {background:var(--shop-color,var(--green));position:relative}
+.negocios .shop-icon img {position:absolute;inset:0}
+.negocios .skip:not(:focus) {white-space:nowrap}
+.negocios .btn {text-decoration:none}
+.negocios .inline-actions {margin-top:10px}
+.negocios .number {font-variant-numeric:tabular-nums}
+.negocios .lookup .pagination {display:flex;justify-content:space-between;margin-top:6px;gap:8px}
+.negocios .shop-icon svg {flex-shrink:0}
+.negocios .client-meta strong,.negocios .presence li strong,.negocios .trend strong {overflow-wrap:anywhere}
+.negocios .presence li button {border-style:solid}
+.negocios .notice-error {background:var(--sand);border-color:#ddccb0;color:#513e20}
+.negocios .checkin-detail {display:block;flex:1;min-width:0}
+.negocios .side-list > .card {width:100%}
+.negocios .summary .status-text {color:#e0eae2}
+.negocios .settings .brand-preview {background:var(--preview-bg,var(--green));color:white}
+.negocios .settings .brand-preview span {color:var(--preview-accent,var(--gold))}
+.negocios .preview-logo {visibility:hidden}
+.negocios .preview-logo[src] {visibility:visible}
+.negocios [hidden] {display:none!important}
+.negocios .qr-image {display:block;max-width:min(260px,100%);height:auto;margin:0 auto 12px}
+.negocios .edit-form input {width:100%}
+.negocios .status-line {color:var(--muted);margin-bottom:12px}
+@media (max-width:770px) {
+  .negocios .mobile-nav {width:100%}
+  .negocios .mobile-nav button span {white-space:normal;overflow-wrap:anywhere}
+  .negocios .ops-intro .btn {font-size:11px}
+}
+@media (max-width:350px) {
+  .negocios .ops-intro {display:flex}
+  .negocios .op-actions {grid-template-columns:1fr}
+}

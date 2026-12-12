@@ -9,8 +9,9 @@ import {
   listCustomers,
   listCheckIns,
   listPendingOperations,
+  listCommerceQueue,
+  loadBusinessSummary,
   resolveStaffAccess,
-  searchAccount,
   signOutFidelizacion,
 } from './api.js';
 import {
@@ -29,8 +30,11 @@ import {
 import { createCommerceQrImage } from './qr.js';
 import { loadCheckIns, startCheckInPolling } from './check-in.js';
 import { redeemRewardName } from './client-contracts.js';
-import { openRewardsAdmin } from './rewards-admin.js';
+import { mountRewardsAdmin } from './rewards-admin.js';
+import { mountBusinessSettings } from './negocios-settings.js';
+import { businessBadge, cardTitle, colorHex, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, palettes, staffPages } from './negocios-view.js';
 import './styles.css';
+import './negocios.css';
 
 const root = document.querySelector('#app');
 const checkInEnabled = import.meta.env.VITE_CHECK_IN_QR_ENABLED === 'true';
@@ -44,7 +48,13 @@ const state = {
   access: null,
   account: null,
   operations: [],
-  searchedEmail: '',
+  page: null,
+  mode: 'earn',
+  queue: [],
+  queueError: false,
+  summary: null,
+  summaryLoading: false,
+  summaryError: false,
   customerSearch: '',
   customers: [],
   customerOffset: 0,
@@ -84,58 +94,190 @@ function renderUnauthorized() {
   root.querySelector('#logout').addEventListener('click', logout);
 }
 
+
+let disposePage = () => {};
+
+function switchPage(page) {
+  if (!staffPages(state.access.role).includes(page) || state.loading) return;
+  state.page = page;
+  state.notice = null;
+  renderPanel();
+  root.querySelector('#contenido').focus();
+  if (page === 'inicio') void loadSummary();
+  if (page === 'operaciones') void loadQueue();
+}
+
 function renderPanel() {
-  const accountSection = state.account ? renderAccount() : renderInitialState();
+  disposePage();
+  disposePage = () => {};
+  const access = state.access;
+  const admin = access.role === 'admin';
+  const badge = businessBadge(access);
+  const themeColor = palettes.some((palette) => palette.color === colorHex(access.tenantColor))
+    ? colorHex(access.tenantColor) : '';
   root.innerHTML = `
-    <div class="fidelity-app">
-      <header class="fidelity-header">
-        <div class="fidelity-brand">
-          <img src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" />
-          <span>Nexar Fidelización</span>
-        </div>
-        <div class="fidelity-session">
-          <span>${escapeHtml(state.access.tenantName)}</span>
-          <span class="fidelity-role">${state.access.role === 'admin' ? 'Administrador' : 'Operador'}</span>
-          <button class="fidelity-button fidelity-button-quiet" id="logout" type="button">Cerrar sesión</button>
-        </div>
+    <div class="negocios" lang="es-AR" ${themeColor ? `style="--commerce-color:${themeColor}"` : ''}>
+      <a class="skip" href="#contenido">Ir al contenido</a>
+      <header class="top">
+        <div class="brand"><img class="corporate-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" />
+          <span class="brand-name">Fidelización <b>Negocios</b></span></div>
+        <details class="profile-menu"><summary class="role">${icon(admin ? 'settings' : 'activity', 15)}
+          ${admin ? 'Administrador' : 'Operador'} <span aria-hidden="true">⌄</span></summary>
+          <div><button class="btn neutral" id="logout" type="button">${icon('logout', 17)} Cerrar sesión</button></div></details>
       </header>
-      <main class="fidelity-main">
-        <section class="fidelity-intro">
-          <p class="fidelity-eyebrow">Panel operador</p>
-          <h1>Gestión de puntos y canjes</h1>
-          <p class="fidelity-muted">Buscá una cuenta por email para acreditar puntos o gestionar sus canjes pendientes.</p>
-        </section>
-        ${state.access.role === 'admin' ? '<button class="fidelity-button fidelity-button-quiet" id="manage-rewards" type="button">Gestionar recompensas</button>' : ''}
-        ${renderCommerceQr()}
-        ${renderNotice()}
-        ${checkInEnabled ? '<section class="fidelity-card" id="check-ins" aria-live="polite"></section>' : ''}
-        ${renderCustomers()}
-        <section class="fidelity-card fidelity-search-card" aria-labelledby="search-title">
-          <div>
-            <p class="fidelity-step">01</p>
-            <h2 id="search-title">Buscar cliente</h2>
-          </div>
-          <form id="search-form" class="fidelity-inline-form">
-            <label class="fidelity-sr-only" for="customer-email">Email del cliente</label>
-            <input id="customer-email" name="email" type="email" autocomplete="off" placeholder="cliente@ejemplo.com" value="${escapeHtml(state.searchedEmail)}" required />
-            <button class="fidelity-button fidelity-button-primary" type="submit" ${state.loading ? 'disabled' : ''}>${state.loading ? 'Buscando…' : 'Buscar'}</button>
-          </form>
-        </section>
-        ${accountSection}
-      </main>
+      <div class="structure">
+        <aside class="rail"><div class="retailer">${badge}<div><span class="overline">TU COMERCIO</span>
+          <strong>${escapeHtml(access.tenantName)}</strong></div></div>
+          <nav aria-label="Secciones del portal">${navButtons(access.role, state.page)}</nav></aside>
+        <main class="work" id="contenido" tabindex="-1">
+          <div class="mobile-store">${badge}<strong>${escapeHtml(access.tenantName)}</strong></div>
+          ${renderNotice()}
+          ${renderPage()}
+        </main>
+      </div>
+      <nav class="mobile-nav ${admin ? '' : 'operator-nav'}" aria-label="Secciones del portal">
+        ${navButtons(access.role, state.page, true)}
+      </nav>
     </div>`;
   bindPanelEvents();
   renderCheckIns();
+  if (state.page === 'inicio') renderSummary();
+  if (state.page === 'operaciones') renderQueue();
+  if (state.page === 'recompensas') {
+    disposePage = mountRewardsAdmin(root.querySelector('#rewards-page'), client, root.firstElementChild);
+  }
+  if (state.page === 'configuracion') {
+    disposePage = mountBusinessSettings(root.querySelector('#settings-page'), client, access, async () => {
+      const user = await getSessionUser(client);
+      if (!user) return window.location.assign(loginUrl());
+      state.access = await resolveStaffAccess(client, user.id);
+      state.notice = { type: 'success', message: 'Identidad del comercio actualizada.' };
+      renderPanel();
+      root.querySelector('#contenido').focus();
+    });
+  }
+}
+
+function renderPage() {
+  if (state.page === 'inicio') {
+    return `${intro('ADMINISTRACIÓN', 'Inicio', 'Revisá la actividad de tu comercio y gestioná tus recompensas.',
+      `<button class="btn primary" type="button" data-page="recompensas">${icon('gift')} Gestionar recompensas</button>`)}
+      <section class="summary" aria-labelledby="sum-title">
+        <div class="summary-header"><div><span class="overline">ÚLTIMOS 30 DÍAS</span>
+          <h2 id="sum-title">Actividad del comercio</h2></div></div><div id="summary-data" aria-live="polite"></div>
+      </section>
+      <div class="dash-grid"><section class="card rankings" aria-labelledby="ranks-title">
+        ${cardTitle('ranks-title', 'gift', 'Recompensas más canjeadas', 'Canjes confirmados · últimos 30 días')}
+        <div id="summary-ranks"></div>
+      </section>${presencePanel()}</div>
+      <button class="callout" type="button" data-page="operaciones"><span class="tile-icon">${icon('activity')}</span>
+        <span><strong>Ir a operaciones</strong><small>Acreditá puntos y validá canjes desde el mostrador.</small></span>${icon('right')}</button>`;
+  }
+  if (state.page === 'clientes') {
+    return `${intro('TU COMERCIO', 'Clientes', 'Buscá un cliente de tu comercio y continuá desde Operaciones.')}
+      ${renderCustomers(true)}`;
+  }
+  if (state.page === 'recompensas') return '<div id="rewards-page"></div>';
+  if (state.page === 'configuracion') return '<div id="settings-page"></div>';
+  const qr = state.commerceQrImage ? `<button class="btn neutral" id="commerce-qr" type="button">${icon('qr')} QR del comercio</button>` : '';
+  return `${intro('MOSTRADOR', 'Operaciones', 'Elegí qué querés hacer y buscá al cliente.', qr, 'ops-intro')}
+    <div class="op-actions" aria-label="Elegir operación">
+      ${opChoice('earn', 'plus', 'Acreditar puntos', 'Enviá una solicitud al cliente.')}
+      ${opChoice('redeem', 'gift', 'Validar canje', 'Revisá y confirmá una solicitud.')}
+    </div>
+    <div class="ops-grid">${renderCustomers()}
+      <div class="side-list"><section class="card queue" aria-labelledby="queue-title">
+        ${cardTitle('queue-title', 'clock', 'Operaciones pendientes', 'Solicitudes por confirmar')}
+        <div id="operations-queue"></div></section>${presencePanel()}</div>
+    </div>`;
+}
+
+function opChoice(mode, symbol, title, detail) {
+  const selected = state.mode === mode;
+  return `<button class="op-choice ${selected ? 'chosen' : ''}" type="button" data-mode="${mode}"
+    aria-pressed="${selected}" ${state.loading ? 'disabled' : ''}>
+    <span class="op-icon">${icon(symbol, 23)}</span><span><strong>${title}</strong><small>${detail}</small></span>
+    ${icon('right', 18)}</button>`;
+}
+
+function renderCustomers(listOnly = false) {
+  const title = listOnly ? 'Buscar clientes' : 'Buscar un cliente';
+  const detail = listOnly ? 'Seleccioná una cuenta para acceder a sus operaciones.' : 'Buscá por correo para elegir la cuenta correcta.';
+  return `<section class="card lookup ${listOnly ? 'narrow' : ''}" aria-labelledby="customers-title">
+    ${cardTitle('customers-title', 'users', title, detail)}
+    <form id="customers-form" class="search-row">
+      ${icon('search')}<label class="sr-only" for="customer-filter">Correo del cliente</label>
+      <input id="customer-filter" name="filter" type="search" maxlength="254" placeholder="Correo del cliente"
+        value="${escapeHtml(state.customerSearch)}" />
+      <button class="btn neutral" type="submit" ${state.loading ? 'disabled' : ''}>Buscar</button>
+    </form>
+    ${state.customerError ? `<p role="alert">${escapeHtml(state.customerError)}</p>` : ''}
+    <div class="client-list">${state.customers.length ? state.customers.map((row, index) => {
+      const email = row.cliente_email || 'Cuenta de fidelización';
+      const selected = row.account_id === state.account?.account_id;
+      return `<button class="list-client ${selected ? 'selected' : ''}" type="button" data-customer="${index}"
+        ${state.loading ? 'disabled' : ''}><span class="avatar" aria-hidden="true">${escapeHtml(email.slice(0, 2).toUpperCase())}</span>
+        <span class="client-meta"><strong>${escapeHtml(email)}</strong></span>
+        <span class="client-points">${formatPoints(row.saldo)} pts</span>${icon('chevron', 16)}</button>`;
+    }).join('') : `<p class="empty" role="status">${state.loading ? 'Cargando clientes…' : 'No hay clientes para mostrar.'}</p>`}</div>
+    ${state.customerOffset || state.customers.length === 20 ? `<div class="pagination">
+      <button class="btn neutral" type="button" id="customers-prev" ${state.loading || state.customerOffset === 0 ? 'disabled' : ''}>Anterior</button>
+      <button class="btn neutral" type="button" id="customers-next" ${state.loading || state.customers.length < 20 ? 'disabled' : ''}>Siguiente</button>
+    </div>` : ''}
+    ${!listOnly && state.account ? renderAccount() : ''}</section>`;
+}
+
+function renderAccount() {
+  const email = escapeHtml(state.account.cliente_email || 'cuenta seleccionada');
+  return `<div id="flow-selected" class="sub-flow" tabindex="-1">
+    ${state.mode === 'earn' ? `<form id="earn-form">
+      <div class="flow-head"><h3>Acreditar a ${email}</h3><p>El cliente debe confirmar para recibir los puntos.</p></div>
+      <label for="points">Puntos a acreditar</label><div class="input-action">
+        <input id="points" name="points" type="number" inputmode="numeric" min="1" step="1" required />
+        <button class="btn primary" type="submit" ${state.loading ? 'disabled' : ''}>${icon('plus')} Enviar solicitud</button>
+      </div></form>` : `<div class="flow-head"><h3>Canjes de ${email}</h3>
+      <p>Verificá el premio y los puntos antes de confirmar.</p></div>`}
+    <div class="inline-actions"><button class="btn neutral" id="refresh" type="button" ${state.loading ? 'disabled' : ''}>Actualizar cuenta</button></div>
+    ${renderOperations()}
+    </div>`;
+}
+
+function renderOperations() {
+  const operations = state.operations.map((operation, index) => ({ operation, index }))
+    .filter(({ operation }) => operation.tipo === state.mode);
+  if (!operations.length) return `<p class="empty" role="status">${panelStateText('empty')}</p>`;
+  return operations.map(({ operation, index }) => {
+    const view = operationPresentation(operation);
+    const title = operation.tipo === 'earn' ? 'Acreditación' : redeemRewardName(operation);
+    return `<article class="sub-flow">
+      <h3>${escapeHtml(title)}</h3><p>${formatPoints(operation.puntos)} pts · ${escapeHtml(view.label)}</p>
+      ${view.actions.length ? `<div class="inline-actions">${view.actions.map((action) =>
+        `<button class="btn ${action === 'confirm' ? 'primary' : 'neutral'}" data-action="${action}"
+          data-operation-index="${index}" type="button" ${state.loading ? 'disabled' : ''}>
+          ${action === 'confirm' ? 'Confirmar canje' : 'Cancelar solicitud'}</button>`).join('')}</div>` : ''}
+      </article>`;
+  }).join('');
+}
+
+function presencePanel() {
+  return checkInEnabled ? `<section class="card presence" aria-labelledby="presence-title">
+    ${cardTitle('presence-title', 'pin', 'Clientes presentes', 'Check-in vigente · últimos 5 minutos')}
+    <div id="check-ins" aria-live="polite"></div></section>` : '';
 }
 
 function renderCheckIns() {
   const target = root.querySelector('#check-ins');
   if (!target) return;
-  target.innerHTML = `<h2>Clientes presentes</h2>${checkInError ? '<p role="alert">No pudimos actualizar los check-ins.</p>' : ''}${checkIns.length ? `<ul>${checkIns.map((item, index) => `<li>${escapeHtml(item.cliente_email || `Cuenta ${item.account_id}`)} <button class="fidelity-button fidelity-button-quiet" type="button" data-check-in="${index}">Seleccionar</button></li>`).join('')}</ul>` : '<p>No hay check-ins vigentes.</p>'}`;
-  target.querySelectorAll('[data-check-in]').forEach((button) => button.addEventListener('click', () => {
-    const item = checkIns[Number(button.dataset.checkIn)];
-    if (item && Date.parse(item.expires_at) > Date.now()) void selectCustomer(item);
-  }));
+  const rows = checkIns.filter((item) => Date.parse(item.expires_at) > Date.now());
+  target.innerHTML = checkInError ? '<p role="alert">No pudimos actualizar los check-ins.</p>'
+    : rows.length ? `<ul>${rows.map((item) => {
+      const label = item.cliente_email || 'Cuenta de fidelización';
+      const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(item.expires_at) + 300000) / 60000));
+      return `<li><button type="button" data-check-in="${checkIns.indexOf(item)}">
+        <span class="avatar small" aria-hidden="true">${escapeHtml(label.slice(0, 2).toUpperCase())}</span>
+        <strong>${escapeHtml(label)}</strong><small>${minutes ? `Hace ${minutes} min` : 'Ahora'}</small>${icon('chevron', 14)}
+      </button></li>`;
+    }).join('')}</ul>` : '<p class="empty">No hay check-ins vigentes.</p>';
 }
 
 async function refreshCheckIns() {
@@ -144,7 +286,7 @@ async function refreshCheckIns() {
   try {
     checkIns = await loadCheckIns(client, listCheckIns, listCustomers);
     checkInError = false;
-  } catch (_) {
+  } catch {
     checkIns = [];
     checkInError = true;
   } finally {
@@ -153,125 +295,134 @@ async function refreshCheckIns() {
   }
 }
 
-function renderCustomers() {
-  return `<section class="fidelity-card" aria-labelledby="customers-title">
-    <h2 id="customers-title">Clientes del comercio</h2>
-    <form id="customers-form" class="fidelity-inline-form">
-      <label class="fidelity-sr-only" for="customer-filter">Buscar por email</label>
-      <input id="customer-filter" name="filter" type="search" maxlength="254" placeholder="Buscar por email" value="${escapeHtml(state.customerSearch)}" />
-      <button class="fidelity-button fidelity-button-primary" type="submit" ${state.loading ? 'disabled' : ''}>Buscar</button>
-    </form>
-    ${state.customerError ? `<p role="alert">${escapeHtml(state.customerError)}</p>` : ''}
-    ${state.customers.length ? `<ul>${state.customers.map((customer, index) => `<li>${escapeHtml(customer.cliente_email || `Cuenta ${customer.account_id}`)} <button class="fidelity-button fidelity-button-quiet" type="button" data-customer="${index}" ${state.loading ? 'disabled' : ''}>Seleccionar</button></li>`).join('')}</ul>` : '<p>No hay clientes para mostrar.</p>'}
-    <button class="fidelity-button fidelity-button-quiet" id="customers-prev" type="button" ${state.loading || state.customerOffset === 0 ? 'disabled' : ''}>Anterior</button>
-    <button class="fidelity-button fidelity-button-quiet" id="customers-next" type="button" ${state.loading || state.customers.length < 20 ? 'disabled' : ''}>Siguiente</button>
-  </section>`;
-}
-
-function renderCommerceQr() {
-  if (!state.commerceQrUrl || !state.commerceQrImage) return '';
-  return `
-    <section class="fidelity-card fidelity-qr-card" aria-labelledby="commerce-qr-title">
-      <img class="fidelity-qr-image" src="${state.commerceQrImage}" alt="Código QR estático de ${escapeHtml(state.access.tenantName)}" />
-      <div>
-        <p class="fidelity-step">QR del comercio</p>
-        <h2 id="commerce-qr-title">Compartí este QR con tus clientes</h2>
-        <p class="fidelity-muted">Identifica a ${escapeHtml(state.access.tenantName)}. Escanearlo abre el programa del comercio; por sí solo no acredita ni descuenta puntos.</p>
-        <a class="fidelity-button fidelity-button-quiet" href="${state.commerceQrUrl}">Abrir enlace del QR</a>
-      </div>
-    </section>`;
-}
-
-function renderInitialState() {
-  if (!state.searchedEmail) return '';
-  return `
-    <section class="fidelity-empty" role="status">
-      <h2>Cliente no encontrado</h2>
-      <p>No hay una cuenta activa con ese email en este comercio.</p>
-    </section>`;
-}
-
-function renderAccount() {
-  return `
-    <section class="fidelity-account" aria-label="Cuenta seleccionada">
-      <article class="fidelity-card fidelity-balance-card">
-        <div>
-          <p class="fidelity-step">Cuenta seleccionada</p>
-          <h2>${escapeHtml(state.account.cliente_email || `Cuenta ${state.account.account_id}`)}</h2>
-        </div>
-        <div class="fidelity-balance"><strong>${formatPoints(state.account.saldo)}</strong><span>puntos disponibles</span></div>
-      </article>
-      <div class="fidelity-columns">
-        <section class="fidelity-card" aria-labelledby="earn-title">
-          <p class="fidelity-step">02</p>
-          <h2 id="earn-title">Acreditar puntos</h2>
-          <p class="fidelity-muted">La acreditación quedará pendiente hasta que el cliente la confirme.</p>
-          <form id="earn-form" class="fidelity-stack-form">
-            <label for="points">Puntos</label>
-            <input id="points" name="points" type="number" inputmode="numeric" min="1" step="1" placeholder="Ej. 180" required />
-            <button class="fidelity-button fidelity-button-primary" type="submit" ${state.loading ? 'disabled' : ''}>Crear acreditación</button>
-          </form>
-        </section>
-        <section class="fidelity-card" aria-labelledby="pending-title">
-          <div class="fidelity-section-heading">
-            <div><p class="fidelity-step">03</p><h2 id="pending-title">Operaciones pendientes</h2></div>
-            <button class="fidelity-button fidelity-button-quiet" id="refresh" type="button" ${state.loading ? 'disabled' : ''}>Actualizar</button>
-          </div>
-          ${renderOperations()}
-        </section>
-      </div>
-    </section>`;
-}
-
-function renderOperations() {
-  if (!state.operations.length) {
-    return `<p class="fidelity-empty-inline" role="status">${panelStateText('empty')}</p>`;
+async function loadQueue() {
+  try {
+    state.queue = await listCommerceQueue(client, state.access.tenantId);
+    state.queueError = false;
+  } catch {
+    state.queue = [];
+    state.queueError = true;
   }
-  return `<div class="fidelity-operation-list">${state.operations.map((operation, index) => {
-    const view = operationPresentation(operation);
-    const title = operation.tipo === 'earn' ? 'Acreditación' : redeemRewardName(operation);
-    return `
-      <article class="fidelity-operation">
-        <div class="fidelity-operation-copy">
-          <span class="fidelity-badge fidelity-badge-${view.tone}">${escapeHtml(view.label)}</span>
-          <h3>${escapeHtml(title)}</h3>
-          <p>${operation.tipo === 'earn' ? '+' : '−'}${formatPoints(operation.puntos)} puntos · ${formatDate(operation.created_at)}</p>
-        </div>
-        ${view.actions.length ? `<div class="fidelity-operation-actions">
-          ${view.actions.includes('confirm') ? `<button class="fidelity-button fidelity-button-primary" data-action="confirm" data-operation-index="${index}" type="button" ${state.loading ? 'disabled' : ''}>Confirmar</button>` : ''}
-          ${view.actions.includes('cancel') ? `<button class="fidelity-button fidelity-button-danger" data-action="cancel" data-operation-index="${index}" type="button" ${state.loading ? 'disabled' : ''}>Cancelar</button>` : ''}
-        </div>` : ''}
-      </article>`;
-  }).join('')}</div>`;
+  renderQueue();
+}
+
+function renderQueue() {
+  const target = root.querySelector('#operations-queue');
+  if (!target) return;
+  target.innerHTML = state.queueError ? '<p role="alert">No pudimos cargar las solicitudes.</p>'
+    : state.queue.length ? state.queue.map((operation, index) => {
+      const earn = operation.tipo === 'earn';
+      return `<button class="trend" type="button" data-queue="${index}"><span class="trend-icon">${icon(earn ? 'plus' : 'gift', 18)}</span>
+        <span><strong>${earn ? 'Acreditación por confirmar' : escapeHtml(redeemRewardName(operation))}</strong>
+          <small>${formatPoints(operation.puntos)} pts · ${escapeHtml(operationPresentation(operation).label)}</small></span>
+        ${icon('chevron', 16)}</button>`;
+    }).join('') : '<p class="empty">No hay solicitudes pendientes.</p>';
+}
+
+async function loadSummary() {
+  if (state.summaryLoading || state.access.role !== 'admin') return;
+  state.summaryLoading = true;
+  state.summaryError = false;
+  renderSummary();
+  try {
+    state.summary = await loadBusinessSummary(client);
+  } catch {
+    state.summary = null;
+    state.summaryError = true;
+  } finally {
+    state.summaryLoading = false;
+    renderSummary();
+  }
+}
+
+function renderSummary() {
+  const target = root.querySelector('#summary-data');
+  if (!target) return;
+  const summary = state.summary;
+  target.innerHTML = state.summaryError
+    ? '<p class="status-text" role="alert">No pudimos cargar la actividad del comercio.</p><button class="btn neutral" type="button" id="retry-summary">Reintentar</button>'
+    : !summary ? '<p class="status-text" role="status">Cargando actividad…</p>'
+    : `<div class="metrics">${[
+        ['users', summary.clientes_activos, 'Clientes activos', 'Al menos un movimiento confirmado'],
+        ['activity', summary.clientes_recurrentes, 'Clientes recurrentes', 'Actividad en dos o más días'],
+        ['gift', summary.canjes_confirmados, 'Canjes confirmados', 'Solo canjes validados'],
+      ].map(([symbol, count, label, detail]) => `<article>${icon(symbol, 19)}<div>
+        <strong>${formatPoints(count)}</strong><span>${label}</span></div><small>${detail}</small></article>`).join('')}</div>`;
+  root.querySelector('#summary-ranks').innerHTML = !summary ? ''
+    : summary.recompensas.length ? `<ol>${summary.recompensas.map((reward) =>
+      `<li><span class="rank-no">${formatPoints(reward.puesto)}</span><strong>${escapeHtml(reward.nombre)}</strong>
+        <span class="count">${formatPoints(reward.cantidad)} ${reward.cantidad === 1 ? 'canje' : 'canjes'}</span></li>`).join('')}</ol>`
+    : '<p class="empty">Todavía no hay recompensas canjeadas en este período.</p>';
 }
 
 function renderNotice() {
-  if (!state.notice) return '';
-  return `<p class="fidelity-notice fidelity-notice-${state.notice.type}" role="status" aria-live="polite">${escapeHtml(state.notice.message)}</p>`;
+  return state.notice ? `<p class="toast ${state.notice.type === 'error' ? 'notice-error' : ''}"
+    role="status">${escapeHtml(state.notice.message)}</p>` : '';
 }
 
 function bindPanelEvents() {
   root.querySelector('#logout').addEventListener('click', logout);
-  root.querySelector('#manage-rewards')?.addEventListener('click', () => openRewardsAdmin(client));
-  root.querySelector('#search-form').addEventListener('submit', handleSearch);
-  root.querySelector('#customers-form').addEventListener('submit', (event) => {
+  root.querySelectorAll('[data-tenant-logo]').forEach((img) => {
+    img.addEventListener('error', () => img.remove(), { once: true });
+    if (img.complete && !img.naturalWidth) img.remove();
+  });
+  root.querySelector('#contenido').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.page) switchPage(button.dataset.page);
+    if (button.dataset.mode && !state.loading) {
+      state.mode = button.dataset.mode;
+      renderPanel();
+      const focus = state.account ? '#flow-selected' : '#customer-filter';
+      root.querySelector(focus)?.focus();
+    }
+    if (button.id === 'retry-summary') void loadSummary();
+    if (button.id === 'commerce-qr') {
+      openSheet(root.firstElementChild, 'QR del comercio', `
+        <img class="qr-image" src="${state.commerceQrImage}" alt="Código QR estático de ${escapeHtml(state.access.tenantName)}" />
+        <a class="btn neutral" href="${escapeHtml(state.commerceQrUrl)}">Abrir enlace del QR</a>`);
+    }
+    if (button.dataset.customer !== undefined) {
+      const row = state.customers[Number(button.dataset.customer)];
+      if (row) void selectCustomer(row);
+    }
+    if (button.dataset.queue !== undefined && !state.loading) {
+      const operation = state.queue[Number(button.dataset.queue)];
+      if (!operation) return;
+      state.mode = operation.tipo;
+      void selectCustomer(operation);
+    }
+    if (button.dataset.checkIn !== undefined) {
+      const row = checkIns[Number(button.dataset.checkIn)];
+      if (row && Date.parse(row.expires_at) > Date.now()) void selectCustomer(row);
+    }
+    if (button.dataset.action) {
+      const operation = state.operations[Number(button.dataset.operationIndex)];
+      if (!operation || !operationPresentation(operation).actions.includes(button.dataset.action)) return;
+      const confirm = button.dataset.action === 'confirm';
+      const dialog = openSheet(root.firstElementChild, confirm ? 'Confirmar canje' : 'Cancelar solicitud', `
+        <p>${escapeHtml(redeemRewardName(operation))} · ${formatPoints(operation.puntos)} puntos</p>
+        <div class="inline-actions"><form method="dialog"><button class="btn neutral">Volver</button></form>
+          <button class="btn primary" id="apply-operation" type="button">${confirm ? 'Confirmar canje' : 'Cancelar solicitud'}</button>
+        </div>`);
+      dialog.querySelector('#apply-operation').addEventListener('click', () => {
+        dialog.close();
+        void handleRedeem(button.dataset.action, operation.id);
+      }, { once: true });
+    }
+  });
+  root.querySelectorAll('nav [data-page]').forEach((button) =>
+    button.addEventListener('click', () => switchPage(button.dataset.page)));
+  root.querySelector('#customers-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     void loadCustomers(String(new FormData(event.currentTarget).get('filter')).trim(), 0);
   });
-  root.querySelector('#customers-prev').addEventListener('click', () => void loadCustomers(state.customerSearch, Math.max(0, state.customerOffset - 20)));
-  root.querySelector('#customers-next').addEventListener('click', () => void loadCustomers(state.customerSearch, state.customerOffset + 20));
-  root.querySelectorAll('[data-customer]').forEach((button) => button.addEventListener('click', () => {
-    const customer = state.customers[Number(button.dataset.customer)];
-    if (customer) void selectCustomer(customer);
-  }));
+  root.querySelector('#customers-prev')?.addEventListener('click', () =>
+    void loadCustomers(state.customerSearch, Math.max(0, state.customerOffset - 20)));
+  root.querySelector('#customers-next')?.addEventListener('click', () =>
+    void loadCustomers(state.customerSearch, state.customerOffset + 20));
   root.querySelector('#earn-form')?.addEventListener('submit', handleEarn);
   root.querySelector('#refresh')?.addEventListener('click', refreshAccount);
-  root.querySelectorAll('[data-action]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const operation = state.operations[Number(button.dataset.operationIndex)];
-      if (operation) void handleRedeem(button.dataset.action, operation.id);
-    });
-  });
 }
 
 async function loadCustomers(search, offset) {
@@ -300,7 +451,7 @@ async function selectCustomer(customer) {
     renderPanel();
     try {
       await synchronizeAccountById(customer.account_id);
-      state.searchedEmail = customer.cliente_email || '';
+      state.page = 'operaciones';
     } catch (error) {
       state.account = null;
       state.operations = [];
@@ -310,27 +461,7 @@ async function selectCustomer(customer) {
       renderPanel();
     }
   });
-}
-
-async function handleSearch(event) {
-  event.preventDefault();
-  const email = new FormData(event.currentTarget).get('email');
-  await lock.run(async () => {
-    state.searchedEmail = String(email).trim();
-    state.loading = true;
-    state.notice = null;
-    renderPanel();
-    try {
-      await synchronizeOperator(state.searchedEmail);
-    } catch (error) {
-      state.account = null;
-      state.operations = [];
-      state.notice = { type: 'error', message: error.message };
-    } finally {
-      state.loading = false;
-      renderPanel();
-    }
-  });
+  if (state.account) root.querySelector('#flow-selected')?.focus();
 }
 
 async function handleEarn(event) {
@@ -378,7 +509,10 @@ async function handleRedeem(action, operationId) {
         await cancelRedeem(client, operationId);
         state.notice = { type: 'success', message: 'Canje cancelado correctamente.' };
       }
-      await refreshData();
+      try { await refreshData(); } catch {
+        state.operations = [];
+        state.notice = { type: 'error', message: 'El cambio quedó guardado. Actualizá la cuenta para ver sus operaciones.' };
+      }
     } catch (error) {
       state.notice = { type: 'error', message: error.message };
     } finally {
@@ -405,6 +539,7 @@ async function refreshAccount() {
 }
 
 async function refreshData() {
+  await Promise.allSettled([loadQueue(), ...(state.access.role === 'admin' ? [loadSummary()] : [])]);
   await synchronizeAccountById(state.account.account_id);
 }
 
@@ -414,22 +549,11 @@ async function synchronizeAccountById(accountId) {
       const [account] = await listCustomers(client, '', 0, 1, accountId);
       if (!account) throw new Error('La cuenta ya no está disponible.');
       const operations = await listPendingOperations(client, account.account_id);
+      state.customers = state.customers.map((customer) =>
+        customer.account_id === account.account_id ? account : customer,
+      );
       state.account = account;
       state.operations = operations;
-    },
-    onSuccess: () => earnAttempts.clear(),
-  });
-}
-
-async function synchronizeOperator(email, requireAccount = false) {
-  await runSuccessfulRefresh({
-    refresh: async () => {
-      const account = await searchAccount(client, email);
-      if (!account && requireAccount) throw new Error('La cuenta ya no está disponible.');
-      state.account = account;
-      state.operations = account
-        ? await listPendingOperations(client, account.account_id)
-        : [];
     },
     onSuccess: () => earnAttempts.clear(),
   });
@@ -449,10 +573,13 @@ async function start() {
     const user = await getSessionUser(client);
     if (!user) return window.location.assign(loginUrl());
     state.access = await resolveStaffAccess(client, user.id);
+    state.page = staffPages(state.access.role)[0];
     state.commerceQrUrl = commerceQrUrl(state.access.tenantQrCode, window.location);
     state.commerceQrImage = await createCommerceQrImage(state.commerceQrUrl);
     renderPanel();
-    await loadCustomers('', 0);
+    void loadCustomers('', 0);
+    void loadQueue();
+    if (state.access.role === 'admin') void loadSummary();
     if (checkInEnabled) {
       startCheckInPolling(window, document, refreshCheckIns);
     }
@@ -460,20 +587,6 @@ async function start() {
     if (error instanceof UnauthorizedStaffError) return renderUnauthorized();
     root.innerHTML = `<main class="fidelity-centered"><section class="fidelity-message-card"><h1>No pudimos cargar el panel</h1><p class="fidelity-muted">${escapeHtml(error.message)}</p><a class="fidelity-button fidelity-button-primary" href="${loginUrl()}">Volver al ingreso</a></section></main>`;
   }
-}
-
-function formatPoints(value) {
-  return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(Number(value));
-}
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]);
 }
 
 void start();
