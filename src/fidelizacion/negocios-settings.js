@@ -115,6 +115,7 @@ export function mountBusinessSettings(target, client, access, onSaved) {
       return;
     }
     const body = new FormData();
+    body.set('tenant_id', access.tenantId);
     body.set('nombre', name);
     if (form.elements.color.value) body.set('color', form.elements.color.value);
     if (logo) body.set('logo', logo, 'logo.png');

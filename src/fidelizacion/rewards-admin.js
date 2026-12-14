@@ -1,6 +1,6 @@
 import { cardTitle, escapeHtml, icon, intro, openSheet } from './negocios-view.js';
 
-export function mountRewardsAdmin(target, client, frame) {
+export function mountRewardsAdmin(target, client, frame, tenantId) {
   let disposed = false;
   let busy = false;
   let filter = 'all';
@@ -48,7 +48,7 @@ export function mountRewardsAdmin(target, client, frame) {
     retry.hidden = true;
     render();
     try {
-      const { data, error } = await client.rpc('fidelizacion_listar_recompensas_admin');
+      const { data, error } = await client.rpc('fidelizacion_listar_recompensas_admin', { p_tenant_id: tenantId });
       if (error) throw error;
       if (disposed) return;
       rewards = data ?? [];
@@ -70,7 +70,7 @@ export function mountRewardsAdmin(target, client, frame) {
     render();
     try {
       const { error } = await client.rpc('fidelizacion_cambiar_estado_recompensa_admin', {
-        p_reward_id: reward.id, p_activa: !reward.activa,
+        p_tenant_id: tenantId, p_reward_id: reward.id, p_activa: !reward.activa,
       });
       if (error) throw error;
       if (!disposed) await reload(reward.activa ? 'Recompensa pausada.' : 'Recompensa reactivada.');
@@ -114,7 +114,7 @@ export function mountRewardsAdmin(target, client, frame) {
       notice.textContent = 'Guardando…';
       try {
         const { error } = await client.rpc('fidelizacion_guardar_recompensa_admin', {
-          p_reward_id: reward?.id ?? null, p_nombre: nombre,
+          p_tenant_id: tenantId, p_reward_id: reward?.id ?? null, p_nombre: nombre,
           p_descripcion: form.elements.descripcion.value.trim(), p_puntos: puntos,
         });
         if (error) throw error;

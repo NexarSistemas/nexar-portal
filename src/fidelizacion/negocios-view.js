@@ -30,6 +30,15 @@ export const sections = {
   configuracion: ['Configuración', 'settings'],
 };
 
+export function branchSelector(memberships, selectedId = '') {
+  return `<select class="branch-select" id="branch-select" aria-label="Sucursal">
+    ${selectedId ? '' : '<option value="" selected disabled>Seleccioná una sucursal</option>'}
+    ${memberships.map(({ tenantId, tenantName }) =>
+      `<option value="${escapeHtml(tenantId)}" ${tenantId === selectedId ? 'selected' : ''}>${escapeHtml(tenantName)}</option>`,
+    ).join('')}
+  </select>`;
+}
+
 export const palettes = [
   { name: 'Bosque', color: '#183e34', accent: '#e8c888' },
   { name: 'Petróleo', color: '#234652', accent: '#d7e6e7' },

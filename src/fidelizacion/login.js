@@ -2,7 +2,7 @@ import { NEXAR_FAVICON_DATA_URI, NEXAR_LOGO_DATA_URI } from '../brand/assets.js'
 import { getSupabaseClient } from '../supabase/client.js';
 import {
   getSessionUser,
-  resolveStaffAccess,
+  resolveStaffMemberships,
   signInFidelizacion,
   signOutFidelizacion,
 } from './api.js';
@@ -95,7 +95,7 @@ function renderLogin(message = '') {
     status.hidden = true;
     try {
       const user = await signInFidelizacion(client, values.get('email'), values.get('password'));
-      await resolveStaffAccess(client, user.id);
+      await resolveStaffMemberships(client, user.id);
       window.location.assign(operatorUrl());
     } catch (error) {
       if (error instanceof UnauthorizedStaffError) await client.auth.signOut({ scope: 'local' });
@@ -137,7 +137,7 @@ async function start() {
     if (password === 'recover') return renderLogin();
     const user = await getSessionUser(client);
     if (!user) return renderLogin();
-    await resolveStaffAccess(client, user.id);
+    await resolveStaffMemberships(client, user.id);
     window.location.assign(operatorUrl());
   } catch (error) {
     if (error instanceof UnauthorizedStaffError) return renderUnauthorized();

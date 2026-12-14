@@ -11,7 +11,7 @@ import {
   listPendingOperations,
   listCommerceQueue,
   loadBusinessSummary,
-  resolveStaffAccess,
+  resolveStaffMemberships,
   signOutFidelizacion,
 } from './api.js';
 import {
@@ -33,39 +33,43 @@ import { loadCheckIns, startCheckInPolling } from './check-in.js';
 import { redeemRewardName } from './client-contracts.js';
 import { mountRewardsAdmin } from './rewards-admin.js';
 import { mountBusinessSettings } from './negocios-settings.js';
-import { businessBadge, cardTitle, colorHex, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, palettes, staffPages } from './negocios-view.js';
+import { branchSelector, businessBadge, cardTitle, colorHex, escapeHtml, formatPoints, icon, intro, navButtons, openSheet, palettes, staffPages } from './negocios-view.js';
 import './styles.css';
 import './negocios.css';
 import './pwa.js';
 
 const root = document.querySelector('#app');
 const checkInEnabled = import.meta.env.VITE_CHECK_IN_QR_ENABLED === 'true';
-let checkIns = [];
-let checkInLoading = false;
-let checkInError = false;
 let client;
-const lock = createActionLock();
-const earnAttempts = createEarnAttemptStore(() => crypto.randomUUID());
-const state = {
-  access: null,
-  account: null,
-  operations: [],
-  page: null,
-  mode: 'earn',
-  queue: [],
-  queueError: false,
-  summary: null,
-  summaryLoading: false,
-  summaryError: false,
-  customerSearch: '',
-  customers: [],
-  customerOffset: 0,
-  customerError: null,
-  loading: false,
-  notice: null,
-  commerceQrUrl: null,
-  commerceQrImage: null,
-};
+let memberships = [];
+let state;
+
+function newBranchState(access) {
+  return {
+    access,
+    lock: createActionLock(),
+    earnAttempts: createEarnAttemptStore(() => crypto.randomUUID()),
+    account: null,
+    operations: [],
+    page: staffPages(access.role)[0],
+    mode: 'earn',
+    queue: [],
+    queueError: false,
+    summary: null,
+    summaryLoading: false,
+    summaryError: false,
+    customerSearch: '',
+    customers: [],
+    customerOffset: 0,
+    customerError: null,
+    loading: false,
+    notice: null,
+    checkIns: [],
+    checkInLoading: false,
+    checkInError: false,
+    commerceQrImage: null,
+  };
+}
 
 function loginUrl() {
   return new URL('../login/', window.location.href);
@@ -99,6 +103,56 @@ function renderUnauthorized() {
 
 let disposePage = () => {};
 
+function clearBranch() {
+  disposePage();
+  disposePage = () => {};
+  state?.earnAttempts.clear();
+  state = null;
+}
+
+function renderBranchPicker(message = '') {
+  root.innerHTML = `<main class="fidelity-centered"><section class="fidelity-message-card">
+    <h1>Elegí una sucursal</h1>
+    ${message ? `<p role="alert">${escapeHtml(message)}</p>` : ''}
+    ${branchSelector(memberships)}
+    <button class="fidelity-button" id="logout" type="button">Cerrar sesión</button>
+  </section></main>`;
+  root.querySelector('#branch-select').addEventListener('change', (event) => void selectBranch(event.target.value));
+  root.querySelector('#branch-select').focus();
+  root.querySelector('#logout').addEventListener('click', logout);
+}
+
+async function mountBranch(access) {
+  const context = newBranchState(access);
+  state = context;
+  const qrUrl = commerceQrUrl(access.tenantQrCode, window.location);
+  context.commerceQrImage = await createCommerceQrImage(qrUrl);
+  if (state !== context) return;
+  renderPanel();
+  void loadCustomers('', 0);
+  void loadQueue(context);
+  if (access.role === 'admin') void loadSummary(context);
+  void refreshCheckIns();
+}
+
+async function selectBranch(tenantId) {
+  if (tenantId === state?.access.tenantId || !memberships.some((access) => access.tenantId === tenantId)) return;
+  clearBranch();
+  renderLoading();
+  try {
+    const user = await getSessionUser(client);
+    if (!user) return window.location.assign(loginUrl());
+    memberships = await resolveStaffMemberships(client, user.id);
+    const access = memberships.find((membership) => membership.tenantId === tenantId);
+    if (!access) return renderBranchPicker('La sucursal ya no está habilitada para tu cuenta.');
+    await mountBranch(access);
+  } catch (error) {
+    clearBranch();
+    if (error instanceof UnauthorizedStaffError) return renderUnauthorized();
+    renderBranchPicker(error.message);
+  }
+}
+
 function switchPage(page) {
   if (!staffPages(state.access.role).includes(page) || state.loading) return;
   state.page = page;
@@ -123,9 +177,10 @@ function renderPanel() {
       <header class="top">
         <div class="brand"><img class="corporate-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" />
           <span class="brand-name">Fidelización <b>Negocios</b></span></div>
+        <div class="top-right">${memberships.length > 1 ? branchSelector(memberships, access.tenantId) : ''}
         <details class="profile-menu"><summary class="role">${icon(admin ? 'settings' : 'activity', 15)}
           ${admin ? 'Administrador' : 'Operador'} <span aria-hidden="true">⌄</span></summary>
-          <div><button class="btn neutral" id="logout" type="button">${icon('logout', 17)} Cerrar sesión</button></div></details>
+          <div><button class="btn neutral" id="logout" type="button">${icon('logout', 17)} Cerrar sesión</button></div></details></div>
       </header>
       <div class="structure">
         <aside class="rail"><div class="retailer">${badge}<div><span class="overline">TU COMERCIO</span>
@@ -146,14 +201,35 @@ function renderPanel() {
   if (state.page === 'inicio') renderSummary();
   if (state.page === 'operaciones') renderQueue();
   if (state.page === 'recompensas') {
-    disposePage = mountRewardsAdmin(root.querySelector('#rewards-page'), client, root.firstElementChild);
+    disposePage = mountRewardsAdmin(root.querySelector('#rewards-page'), client, root.firstElementChild, access.tenantId);
   }
   if (state.page === 'configuracion') {
+    const context = state;
     disposePage = mountBusinessSettings(root.querySelector('#settings-page'), client, access, async () => {
       const user = await getSessionUser(client);
+      if (state !== context) return;
       if (!user) return window.location.assign(loginUrl());
-      state.access = await resolveStaffAccess(client, user.id);
-      state.notice = { type: 'success', message: 'Identidad del comercio actualizada.' };
+      let updated;
+      try {
+        updated = await resolveStaffMemberships(client, user.id);
+      } catch (error) {
+        if (state !== context) return;
+        if (!(error instanceof UnauthorizedStaffError)) throw error;
+        clearBranch();
+        return renderUnauthorized();
+      }
+      if (state !== context) return;
+      memberships = updated;
+      const current = updated.find((membership) => membership.tenantId === access.tenantId);
+      if (current?.role !== 'admin') {
+        clearBranch();
+        if (!current) return renderBranchPicker('La sucursal ya no está habilitada para tu cuenta.');
+        renderLoading();
+        await mountBranch(current);
+        return;
+      }
+      context.access = current;
+      context.notice = { type: 'success', message: 'Identidad del comercio actualizada.' };
       renderPanel();
       root.querySelector('#contenido').focus();
     });
@@ -270,8 +346,8 @@ function presencePanel() {
 function renderCheckIns() {
   const target = root.querySelector('#check-ins');
   if (!target) return;
-  const rows = checkIns.filter((item) => Date.parse(item.expires_at) > Date.now());
-  target.innerHTML = checkInError ? '<p role="alert">No pudimos actualizar los check-ins.</p>'
+  const rows = state.checkIns.filter((item) => Date.parse(item.expires_at) > Date.now());
+  target.innerHTML = state.checkInError ? '<p role="alert">No pudimos actualizar los check-ins.</p>'
     : rows.length ? `<ul>${rows.map((item) => {
       const label = item.cliente_email || 'Cuenta de fidelización';
       const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(item.expires_at) + 300000) / 60000));
@@ -283,29 +359,30 @@ function renderCheckIns() {
 }
 
 async function refreshCheckIns() {
-  if (!checkInEnabled || checkInLoading || document.hidden || !state.access) return;
-  checkInLoading = true;
+  const context = state;
+  if (!checkInEnabled || !context || context.checkInLoading || document.hidden) return;
+  context.checkInLoading = true;
   try {
-    checkIns = await loadCheckIns(client, listCheckIns, listCustomers);
-    checkInError = false;
+    context.checkIns = await loadCheckIns(client, context.access.tenantId, listCheckIns, listCustomers);
+    context.checkInError = false;
   } catch {
-    checkIns = [];
-    checkInError = true;
+    context.checkIns = [];
+    context.checkInError = true;
   } finally {
-    checkInLoading = false;
-    renderCheckIns();
+    context.checkInLoading = false;
+    if (state === context) renderCheckIns();
   }
 }
 
-async function loadQueue() {
+async function loadQueue(context = state) {
   try {
-    state.queue = await listCommerceQueue(client, state.access.tenantId);
-    state.queueError = false;
+    context.queue = await listCommerceQueue(client, context.access.tenantId);
+    context.queueError = false;
   } catch {
-    state.queue = [];
-    state.queueError = true;
+    context.queue = [];
+    context.queueError = true;
   }
-  renderQueue();
+  if (state === context) renderQueue();
 }
 
 function renderQueue() {
@@ -321,19 +398,19 @@ function renderQueue() {
     }).join('') : '<p class="empty">No hay solicitudes pendientes.</p>';
 }
 
-async function loadSummary() {
-  if (state.summaryLoading || state.access.role !== 'admin') return;
-  state.summaryLoading = true;
-  state.summaryError = false;
-  renderSummary();
+async function loadSummary(context = state) {
+  if (state !== context || context.summaryLoading || context.access.role !== 'admin') return;
+  context.summaryLoading = true;
+  context.summaryError = false;
+  if (context.page === 'inicio') renderSummary();
   try {
-    state.summary = await loadBusinessSummary(client);
+    context.summary = await loadBusinessSummary(client, context.access.tenantId);
   } catch {
-    state.summary = null;
-    state.summaryError = true;
+    context.summary = null;
+    context.summaryError = true;
   } finally {
-    state.summaryLoading = false;
-    renderSummary();
+    context.summaryLoading = false;
+    if (state === context && context.page === 'inicio') renderSummary();
   }
 }
 
@@ -363,6 +440,7 @@ function renderNotice() {
 }
 
 function bindPanelEvents() {
+  root.querySelector('#branch-select')?.addEventListener('change', (event) => void selectBranch(event.target.value));
   root.querySelector('#logout').addEventListener('click', logout);
   root.querySelectorAll('[data-tenant-logo]').forEach((img) => {
     img.addEventListener('error', () => img.remove(), { once: true });
@@ -410,10 +488,11 @@ function bindPanelEvents() {
       void selectCustomer(operation);
     }
     if (button.dataset.checkIn !== undefined) {
-      const row = checkIns[Number(button.dataset.checkIn)];
+      const row = state.checkIns[Number(button.dataset.checkIn)];
       if (row && Date.parse(row.expires_at) > Date.now()) void selectCustomer(row);
     }
     if (button.dataset.action) {
+      const context = state;
       const operation = state.operations[Number(button.dataset.operationIndex)];
       if (!operation || !operationPresentation(operation).actions.includes(button.dataset.action)) return;
       const confirm = button.dataset.action === 'confirm';
@@ -424,7 +503,7 @@ function bindPanelEvents() {
         </div>`);
       dialog.querySelector('#apply-operation').addEventListener('click', () => {
         dialog.close();
-        void handleRedeem(button.dataset.action, operation.id);
+        if (state === context) void handleRedeem(button.dataset.action, operation.id);
       }, { once: true });
     }
   });
@@ -443,140 +522,153 @@ function bindPanelEvents() {
 }
 
 async function loadCustomers(search, offset) {
-  await lock.run(async () => {
-    state.loading = true;
-    state.customerError = null;
+  const context = state;
+  await context.lock.run(async () => {
+    context.loading = true;
+    context.customerError = null;
     renderPanel();
     try {
-      const customers = await listCustomers(client, search, offset);
-      state.customerSearch = search;
-      state.customerOffset = offset;
-      state.customers = customers;
+      context.customers = await listCustomers(client, context.access.tenantId, search, offset);
+      context.customerSearch = search;
+      context.customerOffset = offset;
     } catch (error) {
-      state.customerError = error.message;
+      context.customerError = error.message;
     } finally {
-      state.loading = false;
-      renderPanel();
+      context.loading = false;
+      if (state === context) renderPanel();
     }
   });
 }
 
 async function selectCustomer(customer) {
-  await lock.run(async () => {
-    state.loading = true;
-    state.notice = null;
+  const context = state;
+  await context.lock.run(async () => {
+    context.loading = true;
+    context.notice = null;
     renderPanel();
     try {
-      await synchronizeAccountById(customer.account_id);
-      state.page = 'operaciones';
+      await synchronizeAccountById(context, customer.account_id);
+      context.page = 'operaciones';
     } catch (error) {
-      state.account = null;
-      state.operations = [];
-      state.notice = { type: 'error', message: error.message };
+      context.account = null;
+      context.operations = [];
+      context.notice = { type: 'error', message: error.message };
     } finally {
-      state.loading = false;
-      renderPanel();
+      context.loading = false;
+      if (state === context) renderPanel();
     }
   });
-  if (state.account) root.querySelector('#flow-selected')?.focus();
+  if (state === context && context.account) root.querySelector('#flow-selected')?.focus();
 }
 
 async function handleEarn(event) {
   event.preventDefault();
+  const context = state;
   const points = Number(new FormData(event.currentTarget).get('points'));
   if (!Number.isSafeInteger(points) || points <= 0) {
     state.notice = { type: 'error', message: 'Ingresá una cantidad válida de puntos.' };
     return renderPanel();
   }
-  const signature = `${state.account.account_id}:${points}`;
-  const attempt = earnAttempts.get(signature);
-  await lock.run(async () => {
-    state.loading = true;
-    state.notice = null;
+  const accountId = context.account.account_id;
+  await context.lock.run(async () => {
+    const attempt = context.earnAttempts.get(`${accountId}:${points}`);
+    context.loading = true;
+    context.notice = null;
     renderPanel();
     try {
       const result = await runEarnCreation({
         create: () => createEarn(client, {
-          accountId: state.account.account_id,
+          tenantId: context.access.tenantId,
+          accountId,
           points,
           idempotencyKey: attempt.key,
         }),
-        refresh: refreshData,
+        refresh: () => refreshData(context),
       });
-      state.notice = earnFlowNotice(result);
+      context.notice = earnFlowNotice(result);
     } catch (error) {
-      state.notice = { type: 'error', message: error.message };
+      context.notice = { type: 'error', message: error.message };
     } finally {
-      state.loading = false;
-      renderPanel();
+      context.loading = false;
+      if (state === context) renderPanel();
     }
   });
 }
 
 async function handleRedeem(action, operationId) {
-  await lock.run(async () => {
-    state.loading = true;
-    state.notice = null;
+  const context = state;
+  const tenantId = context.access.tenantId;
+  await context.lock.run(async () => {
+    context.loading = true;
+    context.notice = null;
     renderPanel();
     try {
       if (action === 'confirm') {
-        await confirmRedeem(client, operationId);
-        state.notice = { type: 'success', message: 'Canje confirmado correctamente.' };
+        await confirmRedeem(client, tenantId, operationId);
+        context.notice = { type: 'success', message: 'Canje confirmado correctamente.' };
       } else {
-        await cancelRedeem(client, operationId);
-        state.notice = { type: 'success', message: 'Canje cancelado correctamente.' };
+        await cancelRedeem(client, tenantId, operationId);
+        context.notice = { type: 'success', message: 'Canje cancelado correctamente.' };
       }
-      try { await refreshData(); } catch {
-        state.operations = [];
-        state.notice = { type: 'error', message: 'El cambio quedó guardado. Actualizá la cuenta para ver sus operaciones.' };
+      try { await refreshData(context); } catch {
+        context.operations = [];
+        context.notice = { type: 'error', message: 'El cambio quedó guardado. Actualizá la cuenta para ver sus operaciones.' };
       }
     } catch (error) {
-      state.notice = { type: 'error', message: error.message };
+      context.notice = { type: 'error', message: error.message };
     } finally {
-      state.loading = false;
-      renderPanel();
+      context.loading = false;
+      if (state === context) renderPanel();
     }
   });
 }
 
 async function refreshAccount() {
-  await lock.run(async () => {
-    state.loading = true;
-    state.notice = null;
+  const context = state;
+  await context.lock.run(async () => {
+    context.loading = true;
+    context.notice = null;
     renderPanel();
     try {
-      await refreshData();
+      await refreshData(context);
     } catch (error) {
-      state.notice = { type: 'error', message: error.message };
+      context.notice = { type: 'error', message: error.message };
     } finally {
-      state.loading = false;
-      renderPanel();
+      context.loading = false;
+      if (state === context) renderPanel();
     }
   });
 }
 
-async function refreshData() {
-  await Promise.allSettled([loadQueue(), ...(state.access.role === 'admin' ? [loadSummary()] : [])]);
-  await synchronizeAccountById(state.account.account_id);
+async function refreshData(context) {
+  if (state !== context) return;
+  await Promise.allSettled([loadQueue(context), ...(context.access.role === 'admin' ? [loadSummary(context)] : [])]);
+  if (state === context) await synchronizeAccountById(context, context.account.account_id);
 }
 
-async function synchronizeAccountById(accountId) {
+async function synchronizeAccountById(context, accountId) {
+  const tenantId = context.access.tenantId;
   await runSuccessfulRefresh({
     refresh: async () => {
-      const [account] = await listCustomers(client, '', 0, 1, accountId);
+      const [account] = await listCustomers(client, tenantId, '', 0, 1, accountId);
+      if (state !== context) return;
       if (!account) throw new Error('La cuenta ya no está disponible.');
-      const operations = await listPendingOperations(client, account.account_id);
-      state.customers = state.customers.map((customer) =>
+      const operations = await listPendingOperations(client, tenantId, account.account_id);
+      if (state !== context) return;
+      context.customers = context.customers.map((customer) =>
         customer.account_id === account.account_id ? account : customer,
       );
-      state.account = account;
-      state.operations = operations;
+      context.account = account;
+      context.operations = operations;
     },
-    onSuccess: () => earnAttempts.clear(),
+    onSuccess: () => context.earnAttempts.clear(),
   });
 }
 
 async function logout() {
+  clearBranch();
+  memberships = [];
+  renderLoading();
   try { await signOutFidelizacion(client); } finally { window.location.assign(loginUrl()); }
 }
 
@@ -589,14 +681,9 @@ async function start() {
     client = getSupabaseClient();
     const user = await getSessionUser(client);
     if (!user) return window.location.assign(loginUrl());
-    state.access = await resolveStaffAccess(client, user.id);
-    state.page = staffPages(state.access.role)[0];
-    state.commerceQrUrl = commerceQrUrl(state.access.tenantQrCode, window.location);
-    state.commerceQrImage = await createCommerceQrImage(state.commerceQrUrl);
-    renderPanel();
-    void loadCustomers('', 0);
-    void loadQueue();
-    if (state.access.role === 'admin') void loadSummary();
+    memberships = await resolveStaffMemberships(client, user.id);
+    if (memberships.length === 1) await mountBranch(memberships[0]);
+    else renderBranchPicker();
     if (checkInEnabled) {
       startCheckInPolling(window, document, refreshCheckIns);
     }

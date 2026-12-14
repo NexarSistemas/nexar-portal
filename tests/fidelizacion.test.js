@@ -6,7 +6,7 @@ import {
   createEarn,
   listCustomers,
   listPendingOperations,
-  resolveStaffAccess,
+  resolveStaffMemberships,
   searchAccount,
   signInFidelizacion,
 } from '../src/fidelizacion/api.js';
@@ -16,7 +16,7 @@ import {
   normalizeEmail,
   operationPresentation,
   panelStateText,
-  parseStaffAccess,
+  parseStaffMemberships,
   UnauthorizedStaffError,
 } from '../src/fidelizacion/contracts.js';
 import {
@@ -27,42 +27,51 @@ import {
 } from '../src/fidelizacion/earn-flow.js';
 import { createCommerceQrImage } from '../src/fidelizacion/qr.js';
 
-test('normaliza el email y acepta exclusivamente un staff activo de Fidelización', () => {
+const staffQr = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+const staffRow = (rol, id, nombre, activo = true) => ({
+  rol, tenant: { id, nombre, activo, public_qr_code: staffQr, logo_url: null, color_primario: null },
+});
+
+test('normaliza el email y conserva el acceso de un staff con una sola sucursal', () => {
   assert.equal(normalizeEmail('  Operador@Ejemplo.COM '), 'operador@ejemplo.com');
-  assert.deepEqual(parseStaffAccess([{
-    rol: 'operador',
-    tenant: { nombre: 'Comercio demo', activo: true, public_qr_code: 'AbCdEfGhIjKlMnOpQrStUvWxYz012345' },
-  }]), { role: 'operador', tenantName: 'Comercio demo', tenantQrCode: 'AbCdEfGhIjKlMnOpQrStUvWxYz012345' });
+  assert.deepEqual(parseStaffMemberships([staffRow('operador', 'a', 'Comercio demo')]), [{
+    role: 'operador', tenantId: 'a', tenantName: 'Comercio demo', tenantQrCode: staffQr,
+    tenantLogo: null, tenantColor: null,
+  }]);
 });
 
-test('rechaza usuario sin staff, rol inválido o membresía ambigua', () => {
-  assert.throws(() => parseStaffAccess([]), UnauthorizedStaffError);
-  assert.throws(() => parseStaffAccess([{ rol: 'vendedor', tenant: { nombre: 'A', activo: true } }]), UnauthorizedStaffError);
-  assert.throws(() => parseStaffAccess([
-    { rol: 'operador', tenant: { nombre: 'A', activo: true } },
-    { rol: 'admin', tenant: { nombre: 'B', activo: true } },
-  ]), UnauthorizedStaffError);
+test('conserva el rol por sucursal y omite tenants inactivos y roles ajenos', () => {
+  assert.throws(() => parseStaffMemberships([]), UnauthorizedStaffError);
+  assert.throws(() => parseStaffMemberships([staffRow('vendedor', 'a', 'A')]), UnauthorizedStaffError);
+  const memberships = parseStaffMemberships([
+    staffRow('operador', 'b', 'B'), staffRow('admin', 'a', 'A'), staffRow('admin', 'c', 'C', false),
+  ]);
+  assert.deepEqual(memberships.map(({ tenantId, role }) => [tenantId, role]), [['a', 'admin'], ['b', 'operador']]);
 });
 
-test('resuelve autorización únicamente desde fidelizacion_staff y el tenant activo', async () => {
+test('lista y pagina las membresías propias activas desde Fidelización', async () => {
   const calls = [];
-  const result = { data: [{
-    rol: 'admin', tenant: { nombre: 'Comercio demo', activo: true, public_qr_code: 'AbCdEfGhIjKlMnOpQrStUvWxYz012345' },
-  }], error: null };
+  const firstPage = Array.from({ length: 100 }, (_row, index) => staffRow('admin', `${index}`, `Sucursal ${index}`));
   const query = {
     select(value) { calls.push(['select', value]); return this; },
     eq(field, value) { calls.push(['eq', field, value]); return this; },
-    in(field, value) { calls.push(['in', field, value]); return this; },
-    limit(value) { calls.push(['limit', value]); return Promise.resolve(result); },
+    order(field) { calls.push(['order', field]); return this; },
+    async range(from, to) {
+      calls.push(['range', from, to]);
+      return { data: from ? [staffRow('operador', '100', 'Sucursal final')] : firstPage, error: null };
+    },
   };
   const client = { from(table) { calls.push(['from', table]); return query; } };
-  assert.deepEqual(await resolveStaffAccess(client, 'auth-user-id'), {
-    role: 'admin', tenantName: 'Comercio demo', tenantQrCode: 'AbCdEfGhIjKlMnOpQrStUvWxYz012345',
-  });
+  const memberships = await resolveStaffMemberships(client, 'auth-user-id');
+  assert.equal(memberships.length, 101);
+  assert.equal(memberships.find(({ tenantId }) => tenantId === '100').role, 'operador');
+  assert.deepEqual(calls.filter(([method]) => method === 'range'), [['range', 0, 99], ['range', 100, 199]]);
   assert.equal(calls[0][1], 'fidelizacion_staff');
   assert.equal(calls.some((call) => String(call).includes('perfiles')), false);
   assert.equal(calls.some((call) => String(call).includes('public_qr_code')), true);
   assert.equal(calls.some((call) => call[0] === 'eq' && call[1] === 'user_id' && call[2] === 'auth-user-id'), true);
+  assert.ok(calls.some(([method, field, value]) => method === 'eq' && field === 'activo' && value === true));
+  assert.ok(calls.some(([method, field, value]) => method === 'eq' && field === 'tenant.activo' && value === true));
 });
 
 test('construye el QR estático desde la ruta pública del comercio', () => {
@@ -117,15 +126,15 @@ test('la búsqueda representa cliente inexistente sin inventar datos', async () 
   assert.equal(await searchAccount(client, 'nadie@example.com'), null);
 });
 
-test('earn conserva el contrato e idempotency_key de Fase 2', async () => {
+test('earn envía el tenant explícito y conserva la clave de idempotencia', async () => {
   let call;
   const client = { rpc: async (name, args) => {
     call = { name, args };
     return { data: [{ estado: 'pending_customer' }], error: null };
   } };
-  const result = await createEarn(client, { accountId: 'account-id', points: 180, idempotencyKey: 'attempt-id' });
+  const result = await createEarn(client, { tenantId: 'tenant-id', accountId: 'account-id', points: 180, idempotencyKey: 'attempt-id' });
   assert.deepEqual(call, { name: 'fidelizacion_crear_earn', args: {
-    p_account_id: 'account-id', p_puntos: 180, p_idempotency_key: 'attempt-id', p_expires_at: null,
+    p_tenant_id: 'tenant-id', p_account_id: 'account-id', p_puntos: 180, p_idempotency_key: 'attempt-id', p_expires_at: null,
   } });
   assert.equal(result.estado, 'pending_customer');
 });
@@ -224,23 +233,24 @@ test('las operaciones pendientes se limitan a la cuenta resuelta y a estados per
     order(field, options) { calls.push(['order', field, options]); return Promise.resolve({ data: [], error: null }); },
   };
   const client = { from(table) { calls.push(['from', table]); return query; } };
-  assert.deepEqual(await listPendingOperations(client, 'account-id'), []);
+  assert.deepEqual(await listPendingOperations(client, 'tenant-id', 'account-id'), []);
+  assert.ok(calls.some(([method, field, value]) => method === 'eq' && field === 'tenant_id' && value === 'tenant-id'));
   assert.equal(calls.some((call) => call[0] === 'eq' && call[1] === 'account_id' && call[2] === 'account-id'), true);
   assert.equal(calls.some((call) => call[0] === 'in' && call[1] === 'estado'
     && call[2].join(',') === 'pending_customer,pending_staff'), true);
 });
 
-test('confirmación y cancelación usan exclusivamente los RPC de Fase 3', async () => {
+test('confirmación y cancelación envían la sucursal y la operación', async () => {
   const calls = [];
   const client = { rpc: async (name, args) => {
     calls.push({ name, args });
     return { data: [{ estado: name.includes('confirmar') ? 'confirmed' : 'cancelled' }], error: null };
   } };
-  assert.equal((await confirmRedeem(client, 'operation-id')).estado, 'confirmed');
-  assert.equal((await cancelRedeem(client, 'operation-id')).estado, 'cancelled');
+  assert.equal((await confirmRedeem(client, 'tenant-id', 'operation-id')).estado, 'confirmed');
+  assert.equal((await cancelRedeem(client, 'tenant-id', 'operation-id')).estado, 'cancelled');
   assert.deepEqual(calls, [
-    { name: 'fidelizacion_confirmar_redeem', args: { p_operation_id: 'operation-id' } },
-    { name: 'fidelizacion_cancelar_redeem', args: { p_operation_id: 'operation-id' } },
+    { name: 'fidelizacion_confirmar_redeem', args: { p_tenant_id: 'tenant-id', p_operation_id: 'operation-id' } },
+    { name: 'fidelizacion_cancelar_redeem', args: { p_tenant_id: 'tenant-id', p_operation_id: 'operation-id' } },
   ]);
 });
 
@@ -272,7 +282,7 @@ test('el lock ignora un doble submit mientras la primera acción sigue en curso'
 
 test('los errores de mutación no filtran mensajes del backend', async () => {
   const client = { rpc: async () => ({ data: null, error: { message: 'relation auth.users denied' } }) };
-  await assert.rejects(() => confirmRedeem(client, 'operation-id'), {
+  await assert.rejects(() => confirmRedeem(client, 'tenant-id', 'operation-id'), {
     message: 'No pudimos completar la acción. Intentá nuevamente.',
   });
 });
@@ -284,7 +294,7 @@ test('lista clientes con búsqueda y paginación mediante RPC', async () => {
     calls.push({ name, args });
     return { data: [{ account_id: 'a', cliente_email: 'a@example.invalid' }], error: null };
   } };
-  assert.deepEqual(await listCustomers(client, '  ejemplo  ', 20), [{ account_id: 'a', cliente_email: 'a@example.invalid' }]);
-  assert.deepEqual(calls[0], { name: 'fidelizacion_listar_clientes_staff', args: { p_busqueda: 'ejemplo', p_limite: 20, p_offset: 20, p_account_id: null } });
-  await assert.rejects(() => listCustomers({ rpc: async () => ({ error: { message: 'privado' } }) }, '', 0), /No pudimos cargar/);
+  assert.deepEqual(await listCustomers(client, 'tenant-id', '  ejemplo  ', 20), [{ account_id: 'a', cliente_email: 'a@example.invalid' }]);
+  assert.deepEqual(calls[0], { name: 'fidelizacion_listar_clientes_staff', args: { p_tenant_id: 'tenant-id', p_busqueda: 'ejemplo', p_limite: 20, p_offset: 20, p_account_id: null } });
+  await assert.rejects(() => listCustomers({ rpc: async () => ({ error: { message: 'privado' } }) }, 'tenant-id', '', 0), /No pudimos cargar/);
 });

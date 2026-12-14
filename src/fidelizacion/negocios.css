@@ -175,6 +175,11 @@
 .negocios .profile-menu summary:focus-visible{outline:3px solid #775111;outline-offset:3px}
 .negocios .profile-menu > div{z-index:70;position:absolute;right:0;top:calc(100% + 6px);background:var(--white);border:1px solid var(--line);border-radius:11px;padding:5px;width:max-content}
 .negocios .profile-menu > div .btn{border:0}
+.branch-select{display:block;min-width:0;min-height:44px;max-width:100%;border:1px solid #b7c7bd;border-radius:8px;background:var(--white,#fff);color:inherit;padding:0 8px;font:inherit}
+.fidelity-message-card .branch-select{width:100%;margin:16px 0}
+.negocios .branch-select{width:clamp(90px,22vw,200px);font-size:inherit;text-overflow:ellipsis}
+@media (max-width:770px){.negocios .branch-select{font-size:11px}}
+.branch-select:focus-visible{outline:3px solid #775111;outline-offset:2px}
 @media (max-width:770px){.negocios .metrics article span{font-size:11px}.negocios .profile-menu summary{border-radius:8px}}
 
 .negocios .shop-icon {background:var(--shop-color,var(--green));position:relative}
