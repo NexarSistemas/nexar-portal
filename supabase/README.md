@@ -100,8 +100,10 @@ salida requiere cerrar los pendientes de forma transaccional, conservar las
 operaciones confirmadas y verificar reintentos y carreras sin modificar el libro
 mayor por una reserva pendiente. Esta migración deja la suspensión pendiente.
 
-La migración `20261214145037_fidelizacion_multisucursales.sql` amplía los RPC del
-panel con un tenant explícito y conserva sus firmas previas. El alta, saldo,
+La migración `20261214234158_fidelizacion_multisucursales.sql` amplía los RPC del
+panel con un tenant explícito y conserva sus firmas previas. La migración
+complementaria `20261215000551_fidelizacion_check_in_staff_stable.sql`
+restablece STABLE para la función privada sin argumentos. El alta, saldo,
 catálogo, movimientos, QR y canjes de cliente siguen usando los contratos
-vigentes. La [validación y el orden de publicación](../docs/fidelizacion-negocios-panel.md#validación-y-publicación)
+vigentes. La [validación en Lab](../docs/fidelizacion-negocios-panel.md#validación-en-lab) y el [orden de publicación](../docs/fidelizacion-negocios-panel.md#publicación)
 se documentan en el panel de Negocios.

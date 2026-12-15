@@ -29,7 +29,7 @@ Se reutiliza el bucket público `fidelizacion-logos` y los campos `nombre`, `log
 La integración se validó el 14 de diciembre de 2026 sobre Portal `7f17966` en Supabase local `lab-pr66-7f17966`, con fixtures ficticios.
 
 - **JavaScript:** 103 pruebas aprobadas. También pasaron el build de Vite, `git diff --check`, el análisis de sintaxis SQL y PL/pgSQL y `deno check`.
-- **SQL, RLS y PostgREST:** la suite `supabase/tests/fidelizacion_multisucursales.sql` terminó con `ROLLBACK`. Pasaron los dos casos PostgREST/B2 de aislamiento, acreditación, reserva, cancelación y canje idempotente. La consulta de validación está en `supabase/validation/20261214145037_fidelizacion_multisucursales.sql`.
+- **SQL, RLS y PostgREST:** la suite `supabase/tests/fidelizacion_multisucursales.sql` terminó con `ROLLBACK`. Pasaron los dos casos PostgREST/B2 de aislamiento, acreditación, reserva, cancelación y canje idempotente. La consulta de validación está en `supabase/validation/20261214234158_fidelizacion_multisucursales.sql`.
 - **Edge:** el POST autenticado permitió modificar la identidad de A al administrador y rechazó con 403 al operador de B, al cliente, al staff sin membresía en C y la selección ambigua. Se restauró el nombre de A y se comprobó que B permaneció sin cambios.
 - **Portal:** una sesión cambió de administrador en A a operador en B y volvió a A. Un operador de sucursal única ingresó directamente a Operaciones. La búsqueda mostró los saldos correspondientes a cada sucursal.
 - **Android:** en Samsung SM-A127M con APK LAB 1.9.5+15 se verificaron cambio de sucursal, saldos, reserva y cancelación. Portal confirmó el canje y Android mostró un movimiento de −10 y saldo final de 5 en A. B conservó saldo 0 e historial vacío.
@@ -40,7 +40,7 @@ La cámara leyó físicamente el QR en «Agregar comercio» e identificó A. El 
 
 Antes de publicar, confirmar la autorización, el proyecto y entorno de destino, el estado de migraciones y la compatibilidad del SQL y la función Edge con el frontend vigente. Obtener y verificar un respaldo recuperable de la base y conservar una referencia al frontend y a la versión Edge actualmente publicados. Comprobar que el despliegue corresponda al commit validado y que los controles requeridos de la PR estén satisfechos.
 
-Aplicar `20261214145037_fidelizacion_multisucursales.sql`, actualizar `fidelizacion-identidad-negocios` y, finalmente, integrar y publicar el frontend. GitHub Pages se publica al integrar en `main`, por lo que SQL y Edge deben estar disponibles antes del merge.
+Verificar el estado de `20261214234158_fidelizacion_multisucursales.sql` y aplicarla solo si está pendiente. Aplicar después `20261215000551_fidelizacion_check_in_staff_stable.sql` si está pendiente, actualizar `fidelizacion-identidad-negocios` y, finalmente, integrar y publicar el frontend. GitHub Pages se publica al integrar en `main`, por lo que SQL y Edge deben estar disponibles antes del merge.
 
 Después de cada etapa, verificar el registro y resultado de la migración, la disponibilidad de la función Edge y la publicación del frontend. Con cuentas autorizadas para el entorno, comprobar inicio de sesión, selección de sucursal, roles y consultas de clientes y saldos. Verificar los contratos de Android y revisar errores de despliegue o de ejecución.
 

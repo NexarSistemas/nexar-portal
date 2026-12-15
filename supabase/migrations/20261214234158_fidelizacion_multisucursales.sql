@@ -115,7 +115,7 @@ $$;
 
 create or replace function app_private.fidelizacion_listar_check_in_staff()
 returns table (account_id uuid, created_at timestamptz, expires_at timestamptz)
-language sql stable security definer set search_path = ''
+language sql security definer set search_path = ''
 as $$
   select * from app_private.fidelizacion_listar_check_in_staff(app_private.fidelizacion_staff_unico());
 $$;

@@ -40,3 +40,6 @@ select coalesce(has_function_privilege('service_role', p.oid, 'execute')
   and not has_function_privilege('authenticated', p.oid, 'execute')
   and not has_function_privilege('anon', p.oid, 'execute'), false) as identidad_solo_servidor
 from (select to_regprocedure('public.fidelizacion_guardar_identidad_negocios(uuid,uuid,text,text,text)') as oid) p;
+
+-- Validar después de la migración complementaria de volatilidad.
+select coalesce((select p.provolatile = 's' from pg_catalog.pg_proc p where p.oid = pg_catalog.to_regprocedure('app_private.fidelizacion_listar_check_in_staff()')), false) as check_in_sin_argumentos_stable;
