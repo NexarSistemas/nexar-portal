@@ -40,7 +40,7 @@ La cámara leyó físicamente el QR en «Agregar comercio» e identificó A. El 
 
 Antes de publicar, confirmar la autorización, el proyecto y entorno de destino, el estado de migraciones y la compatibilidad del SQL y la función Edge con el frontend vigente. Obtener y verificar un respaldo recuperable de la base y conservar una referencia al frontend y a la versión Edge actualmente publicados. Comprobar que el despliegue corresponda al commit validado y que los controles requeridos de la PR estén satisfechos.
 
-Verificar el estado de `20261214234158_fidelizacion_multisucursales.sql` y aplicarla solo si está pendiente. Aplicar después `20261215000551_fidelizacion_check_in_staff_stable.sql` si está pendiente, actualizar `fidelizacion-identidad-negocios` y, finalmente, integrar y publicar el frontend. GitHub Pages se publica al integrar en `main`, por lo que SQL y Edge deben estar disponibles antes del merge.
+Verificar el estado de `20261214234158_fidelizacion_multisucursales.sql` y aplicarla solo si está pendiente. Aplicar después `20261215003628_fidelizacion_check_in_staff_stable.sql` si está pendiente, actualizar `fidelizacion-identidad-negocios` y, finalmente, integrar y publicar el frontend. GitHub Pages se publica al integrar en `main`, por lo que SQL y Edge deben estar disponibles antes del merge.
 
 Después de cada etapa, verificar el registro y resultado de la migración, la disponibilidad de la función Edge y la publicación del frontend. Con cuentas autorizadas para el entorno, comprobar inicio de sesión, selección de sucursal, roles y consultas de clientes y saldos. Verificar los contratos de Android y revisar errores de despliegue o de ejecución.
 
