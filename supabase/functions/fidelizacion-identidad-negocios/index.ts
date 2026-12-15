@@ -5,6 +5,7 @@ const publicOrigin = Deno.env.get('FIDELIZACION_STORAGE_PUBLIC_URL') || supabase
 const publicKey = Deno.env.get('SUPABASE_ANON_KEY');
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const colors = new Set(['#183e34', '#234652', '#684a36']);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, apikey, x-client-info, content-type',
@@ -30,17 +31,6 @@ Deno.serve(async (request) => {
     if (!user.ok) return response(401);
 
     const { id } = await user.json();
-    const staffUrl = new URL('/rest/v1/fidelizacion_staff', supabase);
-    staffUrl.search = new URLSearchParams({
-      user_id: `eq.${id}`, activo: 'eq.true', 'tenant.activo': 'eq.true',
-      select: 'rol,tenant:fidelizacion_tenants!inner(id,activo)', limit: '2',
-    }).toString();
-    const staff = await fetch(staffUrl, { headers: clientHeaders });
-    if (!staff.ok) return response(502);
-    const memberships = await staff.json();
-    if (memberships.length !== 1 || memberships[0]?.rol !== 'admin') return response(403);
-    const tenantId = memberships[0].tenant.id;
-
     const parts: BlobPart[] = [];
     let size = 0;
     for (;;) {
@@ -64,10 +54,24 @@ Deno.serve(async (request) => {
     const name = form.get('nombre');
     const color = form.get('color');
     const logo = form.get('logo');
+    const selected = form.get('tenant_id');
     if (typeof name !== 'string' || !name.trim() || Array.from(name.trim()).length > 50 ||
+        (selected !== null && (typeof selected !== 'string' || !uuid.test(selected) || form.getAll('tenant_id').length !== 1)) ||
         /[\p{Cc}]/u.test(name) || (color !== null && (typeof color !== 'string' || !colors.has(color)))) {
       return response(400);
     }
+
+    const staffUrl = new URL('/rest/v1/fidelizacion_staff', supabase);
+    staffUrl.search = new URLSearchParams({
+      user_id: `eq.${id}`, activo: 'eq.true', 'tenant.activo': 'eq.true',
+      select: 'rol,tenant:fidelizacion_tenants!inner(id,activo)', limit: '2',
+    }).toString();
+    if (selected !== null) staffUrl.searchParams.set('tenant_id', `eq.${selected}`);
+    const staff = await fetch(staffUrl, { headers: clientHeaders });
+    if (!staff.ok) return response(502);
+    const memberships = await staff.json();
+    if (memberships.length !== 1 || memberships[0]?.rol !== 'admin') return response(403);
+    const tenantId = memberships[0].tenant.id;
 
     const serviceHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
     let logoUrl = null;

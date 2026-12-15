@@ -1,4 +1,4 @@
-import { normalizeEmail, parseStaffAccess } from './contracts.js';
+import { normalizeEmail, parseStaffMemberships } from './contracts.js';
 
 const AUTH_ERROR = 'No pudimos iniciar sesión. Verificá tus datos e intentá nuevamente.';
 const READ_ERROR = 'No pudimos cargar la información. Intentá nuevamente.';
@@ -42,17 +42,22 @@ export async function signOutFidelizacion(client) {
   if (error) throw new Error('No pudimos cerrar la sesión. Intentá nuevamente.');
 }
 
-export async function resolveStaffAccess(client, userId) {
-  const { data, error } = await client
-    .from('fidelizacion_staff')
-    .select('rol,tenant:fidelizacion_tenants!inner(id,nombre,activo,public_qr_code,logo_url,color_primario)')
-    .eq('user_id', userId)
-    .eq('activo', true)
-    .eq('tenant.activo', true)
-    .in('rol', ['admin', 'operador'])
-    .limit(2);
-  if (error) throw new Error(READ_ERROR);
-  return parseStaffAccess(data);
+export async function resolveStaffMemberships(client, userId) {
+  const rows = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from('fidelizacion_staff')
+      .select('rol,tenant:fidelizacion_tenants!inner(id,nombre,activo,public_qr_code,logo_url,color_primario)')
+      .eq('user_id', userId)
+      .eq('activo', true)
+      .eq('tenant.activo', true)
+      .order('tenant_id')
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(READ_ERROR);
+    rows.push(...data);
+    if (data.length < pageSize) return parseStaffMemberships(rows);
+  }
 }
 
 export async function searchAccount(client, email) {
@@ -65,18 +70,19 @@ export async function searchAccount(client, email) {
   return data?.[0] ?? null;
 }
 
-export async function listCustomers(client, search, offset, limit = 20, accountId = null) {
+export async function listCustomers(client, tenantId, search, offset, limit = 20, accountId = null) {
   const { data, error } = await client.rpc('fidelizacion_listar_clientes_staff', {
-    p_busqueda: search.trim(), p_limite: limit, p_offset: offset, p_account_id: accountId,
+    p_tenant_id: tenantId, p_busqueda: search.trim(), p_limite: limit, p_offset: offset, p_account_id: accountId,
   });
   if (error) throw new Error(READ_ERROR);
   return data ?? [];
 }
 
-export async function listPendingOperations(client, accountId) {
+export async function listPendingOperations(client, tenantId, accountId) {
   const { data, error } = await client
     .from('fidelizacion_operations')
     .select('id,tipo,estado,puntos,expires_at,created_at,reward_nombre')
+    .eq('tenant_id', tenantId)
     .eq('account_id', accountId)
     .in('estado', ['pending_customer', 'pending_staff'])
     .order('created_at', { ascending: false });
@@ -84,8 +90,9 @@ export async function listPendingOperations(client, accountId) {
   return data ?? [];
 }
 
-export async function createEarn(client, { accountId, points, idempotencyKey }) {
+export async function createEarn(client, { tenantId, accountId, points, idempotencyKey }) {
   const { data, error } = await client.rpc('fidelizacion_crear_earn', {
+    p_tenant_id: tenantId,
     p_account_id: accountId,
     p_puntos: points,
     p_idempotency_key: idempotencyKey,
@@ -95,30 +102,32 @@ export async function createEarn(client, { accountId, points, idempotencyKey }) 
   return data?.[0] ?? null;
 }
 
-export async function confirmRedeem(client, operationId) {
+export async function confirmRedeem(client, tenantId, operationId) {
   const { data, error } = await client.rpc('fidelizacion_confirmar_redeem', {
+    p_tenant_id: tenantId,
     p_operation_id: operationId,
   });
   if (error) throw new Error(ACTION_ERROR);
   return data?.[0] ?? null;
 }
 
-export async function cancelRedeem(client, operationId) {
+export async function cancelRedeem(client, tenantId, operationId) {
   const { data, error } = await client.rpc('fidelizacion_cancelar_redeem', {
+    p_tenant_id: tenantId,
     p_operation_id: operationId,
   });
   if (error) throw new Error(ACTION_ERROR);
   return data?.[0] ?? null;
 }
 
-export async function listCheckIns(client) {
-  const { data, error } = await client.rpc('fidelizacion_listar_check_in_staff');
+export async function listCheckIns(client, tenantId) {
+  const { data, error } = await client.rpc('fidelizacion_listar_check_in_staff', { p_tenant_id: tenantId });
   if (error) throw new Error(READ_ERROR);
   return data ?? [];
 }
 
-export async function loadBusinessSummary(client) {
-  const { data, error } = await client.rpc('fidelizacion_resumen_admin');
+export async function loadBusinessSummary(client, tenantId) {
+  const { data, error } = await client.rpc('fidelizacion_resumen_admin', { p_tenant_id: tenantId });
   if (error || !data || !Array.isArray(data.recompensas)) throw new Error(READ_ERROR);
   return data;
 }

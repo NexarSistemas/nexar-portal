@@ -19,18 +19,20 @@ export function commerceQrUrl(qrCode, location) {
   return new URL(`../../q/${encodeURIComponent(normalized)}`, location.href).href;
 }
 
-export function parseStaffAccess(rows) {
-  if (!Array.isArray(rows) || rows.length !== 1) throw new UnauthorizedStaffError();
-  const membership = rows[0];
-  const tenant = Array.isArray(membership.tenant) ? membership.tenant[0] : membership.tenant;
+function parseStaffAccess(membership) {
+  const tenant = Array.isArray(membership?.tenant) ? membership.tenant[0] : membership?.tenant;
   const tenantQrCode = normalizeQrCode(tenant?.public_qr_code);
-  if (!STAFF_ROLES.has(membership.rol) || !tenant?.activo || !tenant.nombre || !tenantQrCode) {
-    throw new UnauthorizedStaffError();
-  }
+  if (!tenant?.activo || !tenant.id || !tenant.nombre || !tenantQrCode || !STAFF_ROLES.has(membership.rol)) return null;
   return {
     role: membership.rol, tenantName: tenant.nombre, tenantQrCode,
-    ...(tenant.id ? { tenantId: tenant.id, tenantLogo: tenant.logo_url, tenantColor: tenant.color_primario } : {}),
+    tenantId: tenant.id, tenantLogo: tenant.logo_url, tenantColor: tenant.color_primario,
   };
+}
+
+export function parseStaffMemberships(rows) {
+  const memberships = Array.isArray(rows) ? rows.map(parseStaffAccess).filter(Boolean) : [];
+  if (!memberships.length) throw new UnauthorizedStaffError();
+  return memberships.sort((a, b) => a.tenantName.localeCompare(b.tenantName, 'es-AR'));
 }
 
 export function createActionLock() {

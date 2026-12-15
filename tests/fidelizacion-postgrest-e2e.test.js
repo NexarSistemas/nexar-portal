@@ -120,6 +120,28 @@ test('PostgREST preserva el aislamiento de Fidelización sin mutar fixtures', {
   assert.deepEqual(otherOperatorSearch.body, [],
     'el staff del otro tenant no puede encontrar un cliente ajeno');
 
+  const membershipPath = 'rest/v1/fidelizacion_staff?select=tenant_id&activo=eq.true';
+  const operatorMembership = await dataApi(url, anonKey, operatorAToken, membershipPath);
+  const otherMembership = await dataApi(url, anonKey, operatorBToken, membershipPath);
+  assert.equal(operatorMembership.response.status, 200);
+  assert.equal(otherMembership.response.status, 200);
+  assert.equal(operatorMembership.body.length, 1, 'el operador A del fixture pertenece a una sola sucursal');
+  assert.equal(otherMembership.body.length, 1, 'el operador B del fixture pertenece a una sola sucursal');
+  const [{ tenant_id: tenantA }] = operatorMembership.body;
+  const [{ tenant_id: tenantB }] = otherMembership.body;
+  assert.notEqual(tenantA, tenantB);
+  const filter = { p_busqueda: '', p_limite: 1, p_offset: 0, p_account_id: process.env.E2E_FIDELIZACION_EXCLUSIVE_CUSTOMER_A_ACCOUNT_ID };
+  const customers = await rpc(url, anonKey, operatorAToken, 'fidelizacion_listar_clientes_staff', { p_tenant_id: tenantA, ...filter });
+  const legacyCustomers = await rpc(url, anonKey, operatorAToken, 'fidelizacion_listar_clientes_staff', filter);
+  assert.equal(customers.response.status, 200);
+  assert.equal(legacyCustomers.response.status, 200);
+  assert.equal(customers.body.length, 1);
+  assert.deepEqual(customers.body, legacyCustomers.body);
+  assertForbidden(await rpc(url, anonKey, operatorAToken, 'fidelizacion_listar_clientes_staff', { p_tenant_id: tenantB, ...filter }),
+    'PostgREST debe resolver la variante explícita y rechazar un tenant ajeno');
+  assertForbidden(await rpc(url, anonKey, exclusiveCustomerAToken, 'fidelizacion_cancelar_redeem', { p_operation_id: null }),
+    'la firma Android debe seguir resolviéndose sin tenant y rechazar una operación inválida');
+
   const customerBalance = await rpc(url, anonKey, exclusiveCustomerAToken,
     'fidelizacion_obtener_saldo_cliente', {
       p_account_id: process.env.E2E_FIDELIZACION_EXCLUSIVE_CUSTOMER_A_ACCOUNT_ID,

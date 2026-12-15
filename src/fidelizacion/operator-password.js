@@ -1,4 +1,4 @@
-import { resolveStaffAccess } from './api.js';
+import { resolveStaffMemberships } from './api.js';
 import { normalizeEmail } from './contracts.js';
 
 export const minimumPasswordLength = 8;
@@ -73,7 +73,7 @@ export async function authorizePasswordLink(client, link) {
   if (verificationError || verified.user?.id !== expectedId) {
     throw new Error(invalidPasswordLink);
   }
-  await resolveStaffAccess(client, verified.user.id);
+  await resolveStaffMemberships(client, verified.user.id);
   return verified.user.id;
 }
 
@@ -84,7 +84,7 @@ export async function updateOperatorPassword(client, userId, password, confirmat
   if (password !== confirmation) throw new Error('Las contraseñas no coinciden.');
   const { data, error } = await client.auth.getUser();
   if (error || data.user?.id !== userId) throw new Error(invalidPasswordLink);
-  await resolveStaffAccess(client, userId);
+  await resolveStaffMemberships(client, userId);
   const { error: updateError } = await client.auth.updateUser({ password });
   if (updateError?.code === 'same_password') throw new Error('Elegí una contraseña distinta de la actual.');
   if (updateError?.code === 'weak_password') throw new Error('Elegí una contraseña más segura.');

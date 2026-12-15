@@ -13,7 +13,7 @@ import {
 const login = 'https://portal.example/fidelizacion/login/';
 const page = 'https://portal.example/fidelizacion/contrasena/';
 const validStaff = [{ rol: 'operador', tenant: {
-  activo: true, nombre: 'Comercio', public_qr_code: 'A'.repeat(32),
+  id: 'sucursal', activo: true, nombre: 'Comercio', public_qr_code: 'A'.repeat(32),
 } }];
 
 const recoveryLink = { type: 'recovery', accessToken: 'callback', refreshToken: 'refresh' };
@@ -21,8 +21,8 @@ const recoveryLink = { type: 'recovery', accessToken: 'callback', refreshToken: 
 function mock({ rows = validStaff, token = 'callback', currentUser = 'operator', refreshError } = {}) {
   const events = [];
   const query = {
-    select() { return this; }, eq() { return this; }, in() { return this; },
-    async limit() { events.push('staff'); return { data: rows }; },
+    select() { return this; }, eq() { return this; }, order() { return this; },
+    async range() { events.push('staff'); return { data: rows }; },
   };
   return { events, client: {
     from: () => query,
