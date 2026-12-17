@@ -351,7 +351,7 @@ function renderCheckIns() {
     : rows.length ? `<ul>${rows.map((item) => {
       const label = item.cliente_email || 'Cuenta de fidelización';
       const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(item.expires_at) + 300000) / 60000));
-      return `<li><button type="button" data-check-in="${checkIns.indexOf(item)}">
+      return `<li><button type="button" data-check-in="${state.checkIns.indexOf(item)}">
         <span class="avatar small" aria-hidden="true">${escapeHtml(label.slice(0, 2).toUpperCase())}</span>
         <strong>${escapeHtml(label)}</strong><small>${minutes ? `Hace ${minutes} min` : 'Ahora'}</small>${icon('chevron', 14)}
       </button></li>`;
@@ -526,8 +526,8 @@ async function loadCustomers(search, offset) {
   await context.lock.run(async () => {
     context.loading = true;
     context.customerError = null;
-    renderPanel();
     try {
+      if (state === context) renderPanel();
       context.customers = await listCustomers(client, context.access.tenantId, search, offset);
       context.customerSearch = search;
       context.customerOffset = offset;
@@ -545,8 +545,8 @@ async function selectCustomer(customer) {
   await context.lock.run(async () => {
     context.loading = true;
     context.notice = null;
-    renderPanel();
     try {
+      if (state === context) renderPanel();
       await synchronizeAccountById(context, customer.account_id);
       context.page = 'operaciones';
     } catch (error) {
@@ -574,8 +574,8 @@ async function handleEarn(event) {
     const attempt = context.earnAttempts.get(`${accountId}:${points}`);
     context.loading = true;
     context.notice = null;
-    renderPanel();
     try {
+      if (state === context) renderPanel();
       const result = await runEarnCreation({
         create: () => createEarn(client, {
           tenantId: context.access.tenantId,
@@ -601,8 +601,8 @@ async function handleRedeem(action, operationId) {
   await context.lock.run(async () => {
     context.loading = true;
     context.notice = null;
-    renderPanel();
     try {
+      if (state === context) renderPanel();
       if (action === 'confirm') {
         await confirmRedeem(client, tenantId, operationId);
         context.notice = { type: 'success', message: 'Canje confirmado correctamente.' };
@@ -628,8 +628,8 @@ async function refreshAccount() {
   await context.lock.run(async () => {
     context.loading = true;
     context.notice = null;
-    renderPanel();
     try {
+      if (state === context) renderPanel();
       await refreshData(context);
     } catch (error) {
       context.notice = { type: 'error', message: error.message };
