@@ -69,6 +69,51 @@ test('un check-in tardío de otra sucursal no reemplaza ni renderiza la presenci
   assert.equal(old.checkInLoading, false);
 });
 
+test('el QR cierra solo por una presencia nueva y permite operaciones consecutivas', async () => {
+  const openedAt = Date.parse('2030-01-01T12:00:00Z');
+  const previous = { account_id: 'cliente', created_at: '2030-01-01T11:59:00Z', expires_at: '2030-01-01T12:04:00Z' };
+  const next = { ...previous, created_at: '2030-01-01T12:00:01Z' };
+  let rows = [previous];
+  let closed = 0;
+  const dialog = { open: true, close() { this.open = false; closed++; } };
+  const account = { account_id: 'seleccionado' };
+  const state = { access: { tenantId: 'a' }, account, checkInQr: { dialog, openedAt } };
+  const sandbox = vm.createContext({ state, checkInEnabled: true, document: { hidden: false }, client: {}, listCheckIns() {}, listCustomers() {},
+    loadCheckIns: async () => rows, renderCheckIns() {} });
+  vm.runInContext(extract('async function refreshCheckIns()', 'async function loadQueue('), sandbox);
+  await sandbox.refreshCheckIns();
+  assert.equal(closed, 0);
+  rows = [next];
+  await sandbox.refreshCheckIns();
+  assert.equal(closed, 1);
+  assert.equal(state.checkIns[0], next);
+  assert.equal(state.account, account);
+  dialog.open = true;
+  state.checkInQr = { dialog, openedAt: openedAt + 2000 };
+  await sandbox.refreshCheckIns();
+  assert.equal(closed, 1);
+  rows = [{ ...next, created_at: '2030-01-01T12:00:03Z' }];
+  await sandbox.refreshCheckIns();
+  assert.equal(closed, 2);
+});
+
+test('una respuesta tardía de otra sucursal no cierra su QR', async () => {
+  let resolve;
+  const pending = new Promise((done) => { resolve = done; });
+  let closed = 0;
+  const dialog = { open: true, close() { closed++; } };
+  const old = { access: { tenantId: 'a' }, checkInQr: { dialog, openedAt: 0 } };
+  const current = { access: { tenantId: 'b' } };
+  const sandbox = vm.createContext({ state: old, checkInEnabled: true, document: { hidden: false }, client: {}, listCheckIns() {}, listCustomers() {},
+    loadCheckIns: () => pending, renderCheckIns() {} });
+  vm.runInContext(extract('async function refreshCheckIns()', 'async function loadQueue('), sandbox);
+  const load = sandbox.refreshCheckIns();
+  sandbox.state = current;
+  resolve([{ created_at: '2030-01-01T12:00:00Z' }]);
+  await load;
+  assert.equal(closed, 0);
+});
+
 test('permite cambiar de operación después de seleccionar una presencia', () => {
   let click;
   const state = { loading: false, mode: 'earn', account: { account_id: 'cliente' } };

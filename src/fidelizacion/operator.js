@@ -363,8 +363,13 @@ async function refreshCheckIns() {
   if (!checkInEnabled || !context || context.checkInLoading || document.hidden) return;
   context.checkInLoading = true;
   try {
-    context.checkIns = await loadCheckIns(client, context.access.tenantId, listCheckIns, listCustomers);
+    const checkIns = await loadCheckIns(client, context.access.tenantId, listCheckIns, listCustomers);
+    context.checkIns = checkIns;
     context.checkInError = false;
+    const qr = context.checkInQr;
+    if (state === context && qr?.dialog.open && checkIns.some((row) => Date.parse(row.created_at) > qr.openedAt)) {
+      qr.dialog.close();
+    }
   } catch {
     context.checkIns = [];
     context.checkInError = true;
@@ -464,6 +469,11 @@ function bindPanelEvents() {
         <div class="inline-actions"><button class="btn primary" type="button" data-download="png">Descargar PNG</button>
         <button class="btn neutral" type="button" data-download="pdf">Descargar PDF</button></div>
         <p role="alert" class="qr-download-error"></p>`);
+      const context = state;
+      context.checkInQr = { dialog, openedAt: Date.now() };
+      dialog.addEventListener('close', () => {
+        if (context.checkInQr?.dialog === dialog) context.checkInQr = null;
+      }, { once: true });
       dialog.querySelectorAll('[data-download]').forEach((download) => download.addEventListener('click', async () => {
         const buttons = dialog.querySelectorAll('[data-download]');
         buttons.forEach((item) => { item.disabled = true; });
