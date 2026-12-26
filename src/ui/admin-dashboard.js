@@ -1,6 +1,21 @@
 import { date, escapeHtml, money } from './ventas.js';
 
 const formatCount = new Intl.NumberFormat('es-AR');
+const metricIcons = {
+  clientes: 'domain',
+  ventas: 'point_of_sale',
+  licencias: 'verified_user',
+  vendedores: 'groups',
+  comisiones: 'account_balance_wallet',
+};
+
+export function dashboardIcon(name) {
+  return `<span class="dashboard-icon" aria-hidden="true">${name}</span>`;
+}
+
+function renderPending(label, count) {
+  return `<li><span>${label}</span><strong>${dashboardIcon('schedule')}${formatCount.format(count)}</strong></li>`;
+}
 
 export function renderAdminDashboard(dashboard) {
   if (!dashboard || dashboard.status === 'loading') {
@@ -18,36 +33,41 @@ export function renderAdminDashboard(dashboard) {
   const { metrics, months, pendingSales, pendingCommissions, sales } = dashboard;
   return `
     <section class="dashboard-grid" aria-label="Indicadores operativos">
-      ${metrics.map(({ label, value }) => `
-        <article class="metric-card">
+      ${metrics.map(({ key, label, value }) => `
+        <article class="metric-card" data-metric="${escapeHtml(key)}">
           <h2 class="metric-label">${escapeHtml(label)}</h2>
+          <span class="metric-icon">${dashboardIcon(metricIcons[key] || 'analytics')}</span>
           <p class="metric-value">${formatCount.format(value)}</p>
         </article>`).join('')}
     </section>
     <div class="dashboard-panels">
-      <section class="dashboard-panel">
+      <section class="dashboard-panel dashboard-evolution">
         <h2>Evolución comercial</h2>
         <p class="muted">Ventas registradas por mes · últimos seis meses</p>
         ${renderChart(months)}
       </section>
       <section class="dashboard-panel">
         <h2>Alertas y pendientes</h2>
+        <p class="muted">Operaciones que requieren atención</p>
         ${pendingSales || pendingCommissions ? `
           <ul class="dashboard-pending">
-            ${pendingSales ? `<li>Ventas pendientes<strong>${formatCount.format(pendingSales)}</strong></li>` : ''}
-            ${pendingCommissions ? `<li>Comisiones pendientes<strong>${formatCount.format(pendingCommissions)}</strong></li>` : ''}
+            ${pendingSales ? renderPending('Ventas pendientes', pendingSales) : ''}
+            ${pendingCommissions ? renderPending('Comisiones pendientes', pendingCommissions) : ''}
           </ul>` : '<p class="muted">Sin ventas ni comisiones pendientes.</p>'}
       </section>
       <section class="dashboard-panel">
         <div class="dashboard-panel-heading">
-          <h2>Últimas ventas</h2>
-          <a href="#ventas" data-admin-view="ventas">Ver todas</a>
+          <div><h2>Últimas ventas</h2><p class="muted">Operaciones recientes registradas por la fuerza de ventas</p></div>
+          <a href="#ventas" data-admin-view="ventas">Ver todas las ventas</a>
         </div>
         ${renderSales(sales)}
       </section>
       <section class="dashboard-panel">
         <h2>Actividad reciente</h2>
-        <p class="muted">La bitácora aún no está disponible en el panel web.</p>
+        <div class="dashboard-activity-empty">
+          ${dashboardIcon('history')}
+          <p class="muted">La bitácora aún no está disponible en el panel web.</p>
+        </div>
       </section>
     </div>`;
 }
@@ -56,7 +76,8 @@ function renderChart(months) {
   const max = Math.max(...months.map(({ value }) => value));
   if (!max) return '<p class="muted">Aún no hay ventas en este período.</p>';
 
-  return `<ul class="dashboard-chart" aria-label="Cantidad de ventas por mes">
+  return `<p class="dashboard-chart-legend">Cantidad de ventas</p>
+  <ul class="dashboard-chart" aria-label="Cantidad de ventas por mes">
     ${months.map(({ label, value }) => `
       <li>
         <div class="dashboard-bar-track">
