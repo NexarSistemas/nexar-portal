@@ -406,3 +406,218 @@ button,input{
     font-size:15px
   }
 }
+
+.admin-dashboard-layout{
+  --dashboard-gutter:clamp(16px,3vw,32px);
+  background:#f5f6fb
+}
+.admin-dashboard-layout .sidebar{
+  background:linear-gradient(160deg,#00274e,#0f3d6e);
+}
+.admin-dashboard-layout .topbar{
+  min-height:64px;
+  height:auto;
+  gap:12px;
+  padding:10px var(--dashboard-gutter)
+}
+.admin-dashboard-layout .welcome{
+  padding:28px var(--dashboard-gutter) 18px
+}
+.admin-dashboard-layout .welcome .muted{
+  margin:6px 0 0
+}
+.dashboard-search{
+  display:flex;
+  flex:0 1 380px;
+  gap:8px;
+  min-width:0
+}
+.dashboard-search input{
+  width:100%;
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:7px;
+  padding:8px 10px;
+  background:#f5f6fb;
+  color:var(--navy)
+}
+.admin-dashboard-layout .user-menu{
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  overflow-wrap:anywhere
+}
+.admin-dashboard-layout .dashboard-grid{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));
+  padding:0 var(--dashboard-gutter) 20px;
+  gap:14px
+}
+.admin-dashboard-layout .metric-card,
+.dashboard-panel{
+  border:1px solid #dce3ef;
+  border-radius:12px;
+  background:white
+}
+.admin-dashboard-layout .metric-card{
+  border-top:3px solid #2865a5;
+  padding:16px
+}
+.admin-dashboard-layout .metric-card:last-child{
+  border-top-color:#a46c13
+}
+.dashboard-panels{
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+  gap:20px;
+  align-items:start;
+  padding:0 var(--dashboard-gutter) 28px
+}
+.dashboard-panel{
+  min-width:0;
+  padding:20px
+}
+.dashboard-panel h2{
+  margin:0;
+  font-size:16px;
+  color:var(--navy)
+}
+.dashboard-panel .muted{
+  margin:6px 0 0;
+  font-size:13px;
+  color:#536779
+}
+.dashboard-panel-heading{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:10px
+}
+.dashboard-panel-heading a{
+  color:#174f86;
+  font-size:13px
+}
+.dashboard-chart{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:8px;
+  padding:0;
+  margin:16px 0 0;
+  list-style:none;
+  text-align:center
+}
+.dashboard-bar-track{
+  height:158px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  border-bottom:1px solid var(--line);
+  padding-top:24px
+}
+.dashboard-bar-value{
+  position:relative;
+  height:var(--bar-size);
+  width:min(36px,100%)
+}
+.dashboard-bar-value strong{
+  position:absolute;
+  bottom:calc(100% + 4px);
+  left:50%;
+  transform:translateX(-50%);
+  font-size:12px
+}
+.dashboard-bar-value span{
+  display:block;
+  height:100%;
+  background:#174f86;
+  border-radius:4px 4px 0 0
+}
+.dashboard-month{
+  display:block;
+  margin-top:8px;
+  font-size:12px
+}
+.dashboard-pending{
+  margin:12px 0 0;
+  padding:0;
+  list-style:none
+}
+.dashboard-pending li{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:12px 0;
+  border-top:1px solid var(--line)
+}
+.dashboard-pending strong,
+.dashboard-sale-status{
+  display:inline-block;
+  border-radius:20px;
+  padding:3px 9px;
+  background:#edf1f6;
+  font-size:12px
+}
+.dashboard-pending strong,
+.dashboard-sale-status[data-state="pendiente"]{
+  color:#734706;
+  background:#fff1ca
+}
+.dashboard-sale-status[data-state="confirmada"]{
+  color:#0a5c42;
+  background:#e0f3eb
+}
+.dashboard-table{
+  overflow:auto;
+  margin:14px -20px -20px;
+  border-radius:0 0 12px 12px
+}
+.dashboard-table table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  text-align:left
+}
+.dashboard-table th,
+.dashboard-table td{
+  padding:12px 14px;
+  border-top:1px solid var(--line)
+}
+.dashboard-table th{
+  background:#f2f4f9
+}
+.dashboard-table td:nth-child(3){
+  white-space:nowrap
+}
+@media(max-width:1050px){
+  .dashboard-panels{
+    grid-template-columns:minmax(0,1fr)
+  }
+}
+@media(max-width:600px){
+  .admin-dashboard-layout .sidebar{
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:10px
+  }
+  .admin-dashboard-layout .sidebar nav{
+    grid-column:1 / -1;
+    grid-row:2
+  }
+  .admin-dashboard-layout .sidebar-bottom{
+    grid-column:2;
+    grid-row:1
+  }
+  .admin-dashboard-layout .topbar{
+    display:grid;
+    grid-template-columns:minmax(0,1fr)
+  }
+  .admin-dashboard-layout .user-menu{
+    grid-row:1;
+    justify-content:space-between
+  }
+  .dashboard-panel{
+    padding:16px
+  }
+  .dashboard-table{
+    margin:14px -16px -16px
+  }
+}
