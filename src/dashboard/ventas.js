@@ -152,12 +152,12 @@ export function nextLocalDayStart(value) {
   return nextDay;
 }
 
-export async function loadVentas(client, filters = {}) {
+export async function loadVentas(client, filters = {}, { limit = SALE_LIST_LIMIT, withClient = false } = {}) {
   let request = client
     .from('ventas')
-    .select(SALE_FIELDS)
+    .select(withClient ? `${SALE_FIELDS},clientes(nombre_completo)` : SALE_FIELDS)
     .order('fecha_venta', { ascending: false })
-    .limit(SALE_LIST_LIMIT);
+    .limit(limit);
 
   if (filters.estado) request = request.eq('estado', filters.estado);
   if (filters.desde) request = request.gte('fecha_venta', localDayStart(filters.desde).toISOString());

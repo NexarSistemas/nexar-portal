@@ -1,14 +1,14 @@
 import { eligibleSaleCatalog } from '../dashboard/ventas.js';
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
-function date(value, withTime = false) {
+export function date(value, withTime = false) {
   return value ? new Intl.DateTimeFormat('es-AR', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(new Date(value)) : '—';
 }
 
-function money(value, currency) {
+export function money(value, currency) {
   return new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency || 'ARS' }).format(value ?? 0);
 }
 

@@ -47,10 +47,11 @@ export function renderLogin(root, { message = '', onSubmit }) {
 
 export function renderShell(root, profile, onLogout, dashboard = null, onRetryDashboard = null, adminView = 'inicio', clientes = null, handlers = {}, ventas = null) {
   const admin = profile.rol === 'admin';
-  const title = admin ? 'Nexar Portal — Administración' : 'Portal Vendedor';
+  const dashboardHome = admin && adminView === 'inicio';
+  const title = admin ? 'Inicio' : 'Portal Vendedor';
   const sections = admin ? ['Vendedores', 'Clientes', 'Ventas', 'Licencias', 'Comisiones'] : ['Inicio'];
   root.innerHTML = `
-    <div class="portal-layout">
+    <div class="portal-layout${dashboardHome ? ' admin-dashboard-layout' : ''}">
       <aside class="sidebar">
         <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"><img class="brand-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
         <p class="nav-label">ESPACIO DE TRABAJO</p>
@@ -58,7 +59,13 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
         <div class="sidebar-bottom"><span class="role-pill">${roleNames[profile.rol]}</span></div>
       </aside>
       <main class="portal-main" id="${admin ? adminView : 'inicio'}">
-        <header class="topbar"><span class="topbar-role">${roleNames[profile.rol]}</span><div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div></header>
+        <header class="topbar">
+          ${dashboardHome ? `<form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
+            <input name="query" type="search" aria-label="Nombre, email o documento del cliente" placeholder="Buscar cliente…" required />
+            <button class="button secondary" type="submit">Buscar</button>
+          </form>` : `<span class="topbar-role">${roleNames[profile.rol]}</span>`}
+          <div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div>
+        </header>
         ${admin && adminView === 'clientes' ? renderClientes(clientes, clientes?.detail) : admin && adminView === 'ventas' ? renderVentas(ventas, ventas?.detail) : `<section class="welcome"><p class="eyebrow">${roleNames[profile.rol]}</p><h1>${title}</h1><p class="muted">Bienvenido/a, ${escapeHtml(profile.nombre)}.</p></section>
         ${admin ? renderAdminDashboard(dashboard) : `<section class="module-grid" aria-label="Secciones del portal">
           ${sections.map((section, index) => `<article class="module-card"><span class="module-index">0${index + 1}</span><h2>${section}</h2><p>Disponible próximamente</p></article>`).join('')}
@@ -71,6 +78,11 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
     try { await onLogout(); } catch { button.disabled = false; }
   });
   root.querySelector('#retry-dashboard')?.addEventListener('click', () => onRetryDashboard?.());
+  root.querySelector('#dashboard-search')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const query = new FormData(event.currentTarget).get('query').trim();
+    if (query) handlers.onNavigate?.('clientes', query);
+  });
   root.querySelectorAll?.('[data-admin-view]').forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
     handlers.onNavigate?.(event.currentTarget.dataset.adminView);
