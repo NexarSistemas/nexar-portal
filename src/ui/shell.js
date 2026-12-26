@@ -1,8 +1,9 @@
 import { NEXAR_LOGO_DATA_URI } from '../brand/assets.js';
-import { renderAdminDashboard } from './admin-dashboard.js';
+import { dashboardIcon, renderAdminDashboard } from './admin-dashboard.js';
 import { renderClientes } from './clientes.js';
 import { renderVentas } from './ventas.js';
 
+const adminLogo = new URL('../brand/02-logo-horizontal-nexar-v1.2.svg', import.meta.url).href;
 const roleNames = { admin: 'Administración', vendedor: 'Vendedor' };
 
 export function renderLogin(root, { message = '', onSubmit }) {
@@ -51,22 +52,37 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
   const title = admin ? 'Inicio' : 'Portal Vendedor';
   const sections = admin ? ['Vendedores', 'Clientes', 'Ventas', 'Licencias', 'Comisiones'] : ['Inicio'];
   root.innerHTML = `
-    <div class="portal-layout${dashboardHome ? ' admin-dashboard-layout' : ''}">
+    <div class="portal-layout${admin ? ' admin-layout' : ''}${dashboardHome ? ' admin-dashboard-layout' : ''}">
       <aside class="sidebar">
-        <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"><img class="brand-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
-        <p class="nav-label">ESPACIO DE TRABAJO</p>
+        <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"><img class="brand-logo" src="${dashboardHome ? adminLogo : NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
+        ${dashboardHome ? `
+          <div class="dashboard-nav" id="dashboard-nav">
+            <nav aria-label="Navegación principal">
+              <div><p class="nav-label">Principal</p>
+                <a class="nav-item active" href="#inicio" data-admin-view="inicio" aria-current="page">${dashboardIcon('dashboard')} Inicio</a>
+              </div>
+              <div><p class="nav-label">Operación comercial</p>
+                <a class="nav-item" href="#clientes" data-admin-view="clientes">${dashboardIcon('domain')} Clientes</a>
+                <a class="nav-item" href="#ventas" data-admin-view="ventas">${dashboardIcon('point_of_sale')} Ventas</a>
+              </div>
+            </nav>
+          </div>
+          <button class="button dashboard-nav-toggle" id="dashboard-nav-toggle" type="button" aria-controls="dashboard-nav" aria-expanded="false" aria-label="Menú principal">${dashboardIcon('menu')}</button>
+          <div class="sidebar-bottom"><span class="role-pill">Nexar Sistemas</span></div>
+        ` : `<p class="nav-label">ESPACIO DE TRABAJO</p>
         <nav aria-label="Navegación principal"><a class="nav-item ${adminView === 'inicio' ? 'active' : ''}" href="#inicio" data-admin-view="inicio">Inicio</a>${admin ? `<a class="nav-item ${adminView === 'clientes' ? 'active' : ''}" href="#clientes" data-admin-view="clientes">Clientes</a><a class="nav-item ${adminView === 'ventas' ? 'active' : ''}" href="#ventas" data-admin-view="ventas">Ventas</a>` : ''}</nav>
-        <div class="sidebar-bottom"><span class="role-pill">${roleNames[profile.rol]}</span></div>
+        <div class="sidebar-bottom"><span class="role-pill">${roleNames[profile.rol]}</span></div>`}
       </aside>
       <main class="portal-main" id="${admin ? adminView : 'inicio'}">
         <header class="topbar">
-          ${dashboardHome ? `<form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
+          ${dashboardHome ? `<div class="dashboard-breadcrumb"><strong>Inicio</strong><span>Panel administrativo</span></div>
+          <form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
             <input name="query" type="search" aria-label="Nombre, email o documento del cliente" placeholder="Buscar cliente…" required />
-            <button class="button secondary" type="submit">Buscar</button>
+            <button class="button secondary" type="submit" aria-label="Buscar">${dashboardIcon('search')}</button>
           </form>` : `<span class="topbar-role">${roleNames[profile.rol]}</span>`}
           <div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div>
         </header>
-        ${admin && adminView === 'clientes' ? renderClientes(clientes, clientes?.detail) : admin && adminView === 'ventas' ? renderVentas(ventas, ventas?.detail) : `<section class="welcome"><p class="eyebrow">${roleNames[profile.rol]}</p><h1>${title}</h1><p class="muted">Bienvenido/a, ${escapeHtml(profile.nombre)}.</p></section>
+        ${admin && adminView === 'clientes' ? renderClientes(clientes, clientes?.detail) : admin && adminView === 'ventas' ? renderVentas(ventas, ventas?.detail) : `<section class="welcome">${dashboardHome ? `<h1>Te damos la bienvenida, ${escapeHtml(profile.nombre)}</h1><p class="muted">Resumen comercial y operativo de Nexar Sistemas</p>` : `<p class="eyebrow">${roleNames[profile.rol]}</p><h1>${title}</h1><p class="muted">Bienvenido/a, ${escapeHtml(profile.nombre)}.</p>`}</section>
         ${admin ? renderAdminDashboard(dashboard) : `<section class="module-grid" aria-label="Secciones del portal">
           ${sections.map((section, index) => `<article class="module-card"><span class="module-index">0${index + 1}</span><h2>${section}</h2><p>Disponible próximamente</p></article>`).join('')}
         </section>`}`}
@@ -78,6 +94,10 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
     try { await onLogout(); } catch { button.disabled = false; }
   });
   root.querySelector('#retry-dashboard')?.addEventListener('click', () => onRetryDashboard?.());
+  root.querySelector('#dashboard-nav-toggle')?.addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') === 'false'));
+  });
   root.querySelector('#dashboard-search')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const query = new FormData(event.currentTarget).get('query').trim();
