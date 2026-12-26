@@ -3,6 +3,7 @@ import { signIn, signOut, resolveProfile } from './auth/auth.js';
 import { restoreSession, watchSession } from './auth/session.js';
 import { getSupabaseClient } from './supabase/client.js';
 import { loadAdminDashboard } from './dashboard/admin.js';
+import { loadPagoDetail, loadPagos } from './dashboard/pagos.js';
 import { clearClienteDetail, clientValues, createRequestGuard, loadClienteDetail, loadClientes, saveCliente, validateClient } from './dashboard/clientes.js';
 import { clearVentaDetail, createRequestGuard as createVentasRequestGuard, eligibleSaleCatalog, loadVentaDetail, loadVentaFormData, loadVentas, newSaleItem, restoreSaleFormAfterSaveFailure, saleMatchesFilters, saveVenta, searchVentaClientes, selectedSaleClient, validateSale } from './dashboard/ventas.js';
 import { renderLogin, renderShell } from './ui/shell.js';
@@ -20,6 +21,9 @@ let dashboard = null;
 let adminView = 'inicio';
 let clientes = null;
 let ventas = null;
+let pagos = null;
+const pagosRequest = createRequestGuard();
+const pagoDetailRequest = createRequestGuard();
 const clientesRequest = createRequestGuard();
 const dashboardRequest = createRequestGuard();
 const detalleRequest = createRequestGuard();
@@ -33,6 +37,8 @@ let resolving = false;
 let unsubscribe = null;
 
 function showLogin(message = '') {
+  pagosRequest.next();
+  pagoDetailRequest.next();
   dashboardRequest.next();
   clientesRequest.next();
   detalleRequest.next();
@@ -47,6 +53,7 @@ function showLogin(message = '') {
   adminView = 'inicio';
   clientes = null;
   ventas = null;
+  pagos = null;
   renderLogin(root, { message, onSubmit: async (email, password) => {
     const user = await signIn(email, password);
     profile = await resolveProfile(user.id);
@@ -59,11 +66,11 @@ function showPortal() {
   const isAdmin = profile.rol === 'admin';
   if (isAdmin && !dashboard) {
     dashboard = { status: 'loading' };
-    renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard, loadDashboard, adminView, clientes, clientHandlers(), ventas);
+    renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos);
     void loadDashboard();
     return;
   }
-  renderShell(root, profile, async () => { await signOut(); showLogin(); }, isAdmin ? dashboard : null, loadDashboard, adminView, clientes, clientHandlers(), ventas);
+  renderShell(root, profile, async () => { await signOut(); showLogin(); }, isAdmin ? dashboard : null, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos);
 }
 
 function clientHandlers() {
@@ -86,7 +93,25 @@ function clientHandlers() {
       }
       if (view === 'clientes' && (!clientes || query !== undefined)) void loadClients(query);
       if (view === 'ventas' && !ventas) void loadSales();
+      if (view !== 'pagos') {
+        pagosRequest.next();
+        pagoDetailRequest.next();
+        pagos = null;
+      } else if (!pagos) {
+        void loadPayments();
+        return;
+      }
       showPortal();
+    },
+    onChangePaymentsPage(page) { void loadPayments(page); },
+    onSelectPayment(id) { void loadPaymentDetail(id); },
+    onClosePaymentDetail() {
+      const selected = pagos?.selected;
+      if (!selected) return;
+      pagoDetailRequest.next();
+      pagos = { ...pagos, selected: null, detail: null };
+      showPortal();
+      root.querySelector(`[data-payment-id="${CSS.escape(selected)}"]`)?.focus();
     },
     onSearch(query) { void loadClients(query); },
     onCreateClient() {
@@ -198,6 +223,47 @@ async function loadDashboard() {
     dashboard = { status: 'error' };
   }
   if (profile?.rol === 'admin' && adminView === 'inicio') showPortal();
+}
+
+async function loadPayments(page = 0) {
+  if (profile?.rol !== 'admin' || adminView !== 'pagos') return;
+  const request = pagosRequest.next();
+  pagoDetailRequest.next();
+  pagos = { status: 'loading', page };
+  showPortal();
+  root.querySelector('#payments-list-title')?.focus();
+  try {
+    const { items, hasNext } = await loadPagos(getSupabaseClient(), page);
+    if (!pagosRequest.isCurrent(request)) return;
+    pagos = { status: items.length ? 'ready' : 'empty', items, hasNext, page };
+  } catch {
+    if (!pagosRequest.isCurrent(request)) return;
+    pagos = { status: 'error', page };
+  }
+  const restoreFocus = document.activeElement?.id === 'payments-list-title';
+  showPortal();
+  if (restoreFocus) root.querySelector('#payments-list-title')?.focus();
+}
+
+async function loadPaymentDetail(id) {
+  if (profile?.rol !== 'admin' || adminView !== 'pagos' || !pagos?.items?.some((payment) => payment.id === id)) return;
+  const request = pagoDetailRequest.next();
+  pagos = { ...pagos, selected: id, detail: { status: 'loading' } };
+  showPortal();
+  root.querySelector('#payment-detail-title')?.focus();
+  try {
+    const data = await loadPagoDetail(getSupabaseClient(), id);
+    if (!pagoDetailRequest.isCurrent(request)) return;
+    pagos = { ...pagos, detail: { status: data ? 'ready' : 'empty', data } };
+  } catch {
+    if (!pagoDetailRequest.isCurrent(request)) return;
+    pagos = { ...pagos, detail: { status: 'error' } };
+  }
+  const focusId = document.activeElement?.id;
+  showPortal();
+  if (focusId === 'payment-detail-title' || focusId === 'close-payment-detail') {
+    root.querySelector(`#${focusId}`)?.focus();
+  }
 }
 
 async function loadClients(query = '') {

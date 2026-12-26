@@ -2,6 +2,7 @@ import { NEXAR_LOGO_DATA_URI } from '../brand/assets.js';
 import { dashboardIcon, renderAdminDashboard } from './admin-dashboard.js';
 import { renderClientes } from './clientes.js';
 import { renderVentas } from './ventas.js';
+import { renderPagos } from './pagos.js';
 
 const adminLogo = new URL('../brand/02-logo-horizontal-nexar-v1.2.svg', import.meta.url).href;
 const roleNames = { admin: 'Administración', vendedor: 'Vendedor' };
@@ -46,31 +47,34 @@ export function renderLogin(root, { message = '', onSubmit }) {
   });
 }
 
-export function renderShell(root, profile, onLogout, dashboard = null, onRetryDashboard = null, adminView = 'inicio', clientes = null, handlers = {}, ventas = null) {
+export function renderShell(root, profile, onLogout, dashboard = null, onRetryDashboard = null, adminView = 'inicio', clientes = null, handlers = {}, ventas = null, pagos = null) {
   const admin = profile.rol === 'admin';
   const dashboardHome = admin && adminView === 'inicio';
+  const paymentsView = admin && adminView === 'pagos';
+  const stitchLayout = dashboardHome || paymentsView;
   const title = admin ? 'Inicio' : 'Portal Vendedor';
   const sections = admin ? ['Vendedores', 'Clientes', 'Ventas', 'Licencias', 'Comisiones'] : ['Inicio'];
   root.innerHTML = `
-    <div class="portal-layout${admin ? ' admin-layout' : ''}${dashboardHome ? ' admin-dashboard-layout' : ''}">
+    <div class="portal-layout${admin ? ' admin-layout' : ''}${stitchLayout ? ' admin-dashboard-layout' : ''}">
       <aside class="sidebar">
-        <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"><img class="brand-logo" src="${dashboardHome ? adminLogo : NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
-        ${dashboardHome ? `
+        <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"${paymentsView ? ' data-admin-view="inicio"' : ''}><img class="brand-logo" src="${stitchLayout ? adminLogo : NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
+        ${stitchLayout ? `
           <div class="dashboard-nav" id="dashboard-nav">
             <nav aria-label="Navegación principal">
               <div><p class="nav-label">Principal</p>
-                <a class="nav-item active" href="#inicio" data-admin-view="inicio" aria-current="page">${dashboardIcon('dashboard')} Inicio</a>
+                <a class="nav-item${dashboardHome ? ' active' : ''}" href="#inicio" data-admin-view="inicio"${dashboardHome ? ' aria-current="page"' : ''}>${dashboardIcon('dashboard')} Inicio</a>
               </div>
               <div><p class="nav-label">Operación comercial</p>
                 <a class="nav-item" href="#clientes" data-admin-view="clientes">${dashboardIcon('domain')} Clientes</a>
                 <a class="nav-item" href="#ventas" data-admin-view="ventas">${dashboardIcon('point_of_sale')} Ventas</a>
+                <a class="nav-item${paymentsView ? ' active' : ''}" href="#pagos" data-admin-view="pagos"${paymentsView ? ' aria-current="page"' : ''}>${dashboardIcon('payments')} Pagos</a>
               </div>
             </nav>
           </div>
           <button class="button dashboard-nav-toggle" id="dashboard-nav-toggle" type="button" aria-controls="dashboard-nav" aria-expanded="false" aria-label="Menú principal">${dashboardIcon('menu')}</button>
           <div class="sidebar-bottom"><span class="role-pill">Nexar Sistemas</span></div>
         ` : `<p class="nav-label">ESPACIO DE TRABAJO</p>
-        <nav aria-label="Navegación principal"><a class="nav-item ${adminView === 'inicio' ? 'active' : ''}" href="#inicio" data-admin-view="inicio">Inicio</a>${admin ? `<a class="nav-item ${adminView === 'clientes' ? 'active' : ''}" href="#clientes" data-admin-view="clientes">Clientes</a><a class="nav-item ${adminView === 'ventas' ? 'active' : ''}" href="#ventas" data-admin-view="ventas">Ventas</a>` : ''}</nav>
+        <nav aria-label="Navegación principal"><a class="nav-item ${adminView === 'inicio' ? 'active' : ''}" href="#inicio" data-admin-view="inicio">Inicio</a>${admin ? `<a class="nav-item ${adminView === 'clientes' ? 'active' : ''}" href="#clientes" data-admin-view="clientes">Clientes</a><a class="nav-item ${adminView === 'ventas' ? 'active' : ''}" href="#ventas" data-admin-view="ventas">Ventas</a><a class="nav-item" href="#pagos" data-admin-view="pagos">Pagos</a>` : ''}</nav>
         <div class="sidebar-bottom"><span class="role-pill">${roleNames[profile.rol]}</span></div>`}
       </aside>
       <main class="portal-main" id="${admin ? adminView : 'inicio'}">
@@ -79,11 +83,11 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
           <form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
             <input name="query" type="search" aria-label="Nombre, email o documento del cliente" placeholder="Buscar cliente…" required />
             <button class="button secondary" type="submit" aria-label="Buscar">${dashboardIcon('search')}</button>
-          </form>` : `<span class="topbar-role">${roleNames[profile.rol]}</span>`}
+          </form>` : paymentsView ? '<div class="dashboard-breadcrumb"><strong>Pagos</strong><span>Panel administrativo</span></div>' : `<span class="topbar-role">${roleNames[profile.rol]}</span>`}
           <div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div>
         </header>
-        ${admin && adminView === 'clientes' ? renderClientes(clientes, clientes?.detail) : admin && adminView === 'ventas' ? renderVentas(ventas, ventas?.detail) : `<section class="welcome">${dashboardHome ? `<h1>Te damos la bienvenida, ${escapeHtml(profile.nombre)}</h1><p class="muted">Resumen comercial y operativo de Nexar Sistemas</p>` : `<p class="eyebrow">${roleNames[profile.rol]}</p><h1>${title}</h1><p class="muted">Bienvenido/a, ${escapeHtml(profile.nombre)}.</p>`}</section>
-        ${admin ? renderAdminDashboard(dashboard) : `<section class="module-grid" aria-label="Secciones del portal">
+        ${paymentsView ? renderPagos(pagos) : admin && adminView === 'clientes' ? renderClientes(clientes, clientes?.detail) : admin && adminView === 'ventas' ? renderVentas(ventas, ventas?.detail) : `<section class="welcome">${dashboardHome ? `<h1>Te damos la bienvenida, ${escapeHtml(profile.nombre)}</h1><p class="muted">Resumen comercial y operativo de Nexar Sistemas</p>` : `<p class="eyebrow">${roleNames[profile.rol]}</p><h1>${title}</h1><p class="muted">Bienvenido/a, ${escapeHtml(profile.nombre)}.</p>`}</section>
+        ${admin ? (paymentsView ? '' : renderAdminDashboard(dashboard)) : `<section class="module-grid" aria-label="Secciones del portal">
           ${sections.map((section, index) => `<article class="module-card"><span class="module-index">0${index + 1}</span><h2>${section}</h2><p>Disponible próximamente</p></article>`).join('')}
         </section>`}`}
       </main>
@@ -128,6 +132,12 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
     handlers.onFilterSales?.({ estado: form.get('estado'), desde: form.get('desde'), hasta: form.get('hasta') });
   });
   root.querySelectorAll?.('[data-sale-id]').forEach((button) => button.addEventListener('click', () => handlers.onSelectSale?.(button.dataset.saleId)));
+  root.querySelectorAll?.('[data-payment-id]').forEach((button) => button.addEventListener('click', () => handlers.onSelectPayment?.(button.dataset.paymentId)));
+  root.querySelector('#previous-payments')?.addEventListener('click', () => handlers.onChangePaymentsPage?.(pagos.page - 1));
+  root.querySelector('#next-payments')?.addEventListener('click', () => handlers.onChangePaymentsPage?.(pagos.page + 1));
+  root.querySelector('#retry-payments')?.addEventListener('click', () => handlers.onChangePaymentsPage?.(pagos.page));
+  root.querySelector('#retry-payment-detail')?.addEventListener('click', () => handlers.onSelectPayment?.(pagos.selected));
+  root.querySelector('#close-payment-detail')?.addEventListener('click', () => handlers.onClosePaymentDetail?.());
   root.querySelector('#retry-ventas')?.addEventListener('click', () => handlers.onRetrySales?.());
   root.querySelector('#retry-venta-detail')?.addEventListener('click', () => handlers.onRetrySaleDetail?.());
   root.querySelector('#close-venta-detail')?.addEventListener('click', () => handlers.onCloseSaleDetail?.());

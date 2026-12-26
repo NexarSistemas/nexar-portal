@@ -12,7 +12,7 @@ export function money(value, currency) {
   return new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency || 'ARS' }).format(value ?? 0);
 }
 
-function renderStatus(state, loading, empty, error, retryId) {
+export function renderStatus(state, loading, empty, error, retryId) {
   if (state?.status === 'loading') return `<section class="dashboard-status" role="status" aria-live="polite"><p>${loading}</p></section>`;
   if (state?.status === 'error') return `<section class="dashboard-status dashboard-error" role="alert"><p>${error}</p><button class="button secondary" id="${retryId}" type="button">Reintentar</button></section>`;
   if (state?.status === 'empty') return `<section class="dashboard-status" aria-live="polite"><p>${empty}</p></section>`;

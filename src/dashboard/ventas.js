@@ -1,10 +1,10 @@
 import { loadClientes } from './clientes.js';
+import { PAYMENT_FIELDS } from './pagos.js';
 
 const SALE_FIELDS = 'id,cliente_id,vendedor_id,fecha_venta,moneda,estado,importe_total';
 const CLIENT_FIELDS = 'id,nombre_completo,email,telefono,tipo_documento,numero_documento';
 const SELLER_FIELDS = 'id,codigo_vendedor,email,telefono';
 const ITEM_FIELDS = 'id,venta_id,producto_id,plan_id,precio_id,descripcion,producto_nombre,plan_nombre,cantidad,precio_unitario,importe_total';
-const PAYMENT_FIELDS = 'id,venta_id,monto,moneda,proveedor_origen,estado_proveedor,decision_administrativa,created_at';
 const SALE_LIST_LIMIT = 50;
 const FORM_SELLER_FIELDS = 'id,codigo_vendedor';
 const PRODUCT_FIELDS = 'id,nombre';
