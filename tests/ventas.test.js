@@ -257,6 +257,33 @@ test('carga el detalle por IDs/FK y conserva los snapshots de venta_items', asyn
   assert.doesNotMatch(JSON.stringify(calls), /external_reference/);
 });
 
+test('usa las proyecciones comerciales y omite relaciones administrativas en el detalle', async () => {
+  const tables = [];
+  const response = { data: [], error: null };
+  const client = {
+    from(table) {
+      tables.push(table);
+      return {
+        select() { return this; },
+        eq() { return this; },
+        order() { return response; },
+        then(resolve) { resolve(response); },
+      };
+    },
+    rpc(name, params) {
+      assert.equal(name, 'buscar_clientes_para_venta');
+      assert.deepEqual(params, { p_busqueda: 'Cliente' });
+      return { data: [{ id: 'cliente-1', nombre_completo: 'Cliente' }], error: null };
+    },
+  };
+  const clients = await searchVentaClientes(client, 'Cliente', { limited: true });
+  assert.deepEqual(clients, [{ id: 'cliente-1', nombre_completo: 'Cliente' }]);
+  const detail = await loadVentaDetail(client, sale, { fullAccess: false });
+  assert.equal(detail.pagos, null);
+  assert.equal(detail.licencias, null);
+  assert.deepEqual(tables, ['vendedores_actividad_comercial', 'venta_items', 'comisiones_actividad_comercial']);
+});
+
 test('representa loading, vacío, error y snapshots históricos de ventas', () => {
   assert.match(renderVentas({ status: 'loading' }), /Cargando ventas/);
   assert.match(renderVentas({ status: 'empty', items: [], filters: {} }), /No encontramos ventas/);
@@ -273,7 +300,7 @@ test('representa loading, vacío, error y snapshots históricos de ventas', () =
   assert.doesNotMatch(form, /Sin precio/);
 });
 
-test('mantiene el detalle cancelable y la navegación de ventas solo para administración', async () => {
+test('mantiene el detalle cancelable y limita el alta de ventas a administradores', async () => {
   const guard = createRequestGuard();
   const first = guard.next();
   guard.next();
@@ -283,7 +310,14 @@ test('mantiene el detalle cancelable y la navegación de ventas solo para admini
   const root = { innerHTML: '', querySelector: () => ({ addEventListener() {} }), querySelectorAll: () => [] };
   renderShell(root, { rol: 'admin', nombre: 'Admin' }, async () => {}, null, null, 'ventas', null, {}, { status: 'empty', items: [], filters: {} });
   assert.match(root.innerHTML, /data-admin-view="ventas"[\s\S]*Ventas/);
-  renderShell(root, { rol: 'vendedor', nombre: 'Vendedor' }, async () => {});
+  renderShell(root, { rol: 'vendedor', nombre: 'Vendedor' }, async () => {}, null, null, 'ventas');
+  assert.match(root.innerHTML, /data-admin-view="ventas"/);
+  assert.doesNotMatch(root.innerHTML, /id="new-sale"/);
+  renderShell(root, { rol: 'admin_comercial', nombre: 'Comercial' }, async () => {}, null, null, 'ventas');
+  assert.match(root.innerHTML, /id="new-sale"/);
+  assert.doesNotMatch(root.innerHTML, /data-admin-view="(pagos|clientes)"/);
+  renderShell(root, { rol: 'referidor', nombre: 'Referidor' }, async () => {}, null, null, 'referidos');
+  assert.match(root.innerHTML, /data-admin-view="referidos"/);
   assert.doesNotMatch(root.innerHTML, /data-admin-view="ventas"/);
 });
 

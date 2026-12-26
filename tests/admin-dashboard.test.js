@@ -71,15 +71,16 @@ test('renderiza estados vacíos y ventas con la moneda registrada y texto escapa
   assert.match(html, /Cantidad de ventas por mes/);
 });
 
-test('conserva el inicio del vendedor sin dashboard ni consultas administrativas', () => {
+test('ofrece al vendedor su actividad sin dashboard administrativo', () => {
   const root = {
     innerHTML: '',
     querySelector: () => ({ addEventListener() {} }),
   };
 
-  renderShell(root, { rol: 'vendedor', nombre: 'Vendedor' }, async () => {});
+  renderShell(root, { rol: 'vendedor', nombre: 'Vendedor' }, async () => {}, null, null, 'ventas');
 
-  assert.match(root.innerHTML, /Portal Vendedor/);
-  assert.match(root.innerHTML, /Disponible próximamente/);
+  assert.match(root.innerHTML, /data-admin-view="ventas"/);
+  assert.match(root.innerHTML, /data-admin-view="comisiones"/);
+  assert.doesNotMatch(root.innerHTML, /data-admin-view="(clientes|pagos|vendedores|referidos)"/);
   assert.doesNotMatch(root.innerHTML, /Resumen operativo/);
 });

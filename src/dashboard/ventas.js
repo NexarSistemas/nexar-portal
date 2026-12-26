@@ -96,8 +96,9 @@ export function saleMatchesFilters(venta, filters = {}) {
   return true;
 }
 
-export async function loadVentaFormData(client) {
-  const sellersRequest = client.from('vendedores').select(FORM_SELLER_FIELDS).order('codigo_vendedor', { ascending: true });
+export async function loadVentaFormData(client, { commercial = false } = {}) {
+  const sellersRequest = client.from(commercial ? 'vendedores_actividad_comercial' : 'vendedores')
+    .select(FORM_SELLER_FIELDS).order('codigo_vendedor', { ascending: true });
   const productsRequest = client.from('productos').select(PRODUCT_FIELDS).eq('activo', true).order('nombre', { ascending: true });
   const plansRequest = client.from('planes').select(PLAN_FIELDS).eq('activo', true).order('nombre', { ascending: true });
   const pricesRequest = client.from('precios').select(PRICE_FIELDS).eq('estado', 'activo').order('vigente_desde', { ascending: false });
@@ -108,8 +109,11 @@ export async function loadVentaFormData(client) {
   };
 }
 
-export async function searchVentaClientes(client, query) {
-  return loadClientes(client, query);
+export async function searchVentaClientes(client, query, { limited = false } = {}) {
+  if (!limited) return loadClientes(client, query);
+  const { data, error } = await client.rpc('buscar_clientes_para_venta', { p_busqueda: query });
+  if (error) throw error;
+  return data ?? [];
 }
 
 export async function saveVenta(client, values, idempotencyKey) {
@@ -174,23 +178,29 @@ async function loadOne(client, table, fields, id) {
   return data?.[0] ?? null;
 }
 
-export async function loadVentaDetail(client, venta) {
-  const clientRequest = loadOne(client, 'clientes', CLIENT_FIELDS, venta.cliente_id);
+export async function loadVentaDetail(client, venta, { fullAccess = true, ownSale = false } = {}) {
+  const clientRequest = fullAccess || ownSale
+    ? loadOne(client, 'clientes', fullAccess ? CLIENT_FIELDS : 'id,nombre_completo', venta.cliente_id)
+    : Promise.resolve(null);
+  const sellerTable = fullAccess || ownSale ? 'vendedores' : 'vendedores_actividad_comercial';
   const sellerRequest = venta.vendedor_id
-    ? loadOne(client, 'vendedores', SELLER_FIELDS, venta.vendedor_id)
+    ? loadOne(client, sellerTable, fullAccess ? SELLER_FIELDS : FORM_SELLER_FIELDS, venta.vendedor_id)
     : Promise.resolve(null);
   const itemsRequest = client
     .from('venta_items')
     .select(ITEM_FIELDS)
     .eq('venta_id', venta.id)
     .order('created_at', { ascending: true });
-  const paymentsRequest = client
+  const paymentsRequest = fullAccess ? client
     .from('pagos')
     .select(PAYMENT_FIELDS)
     .eq('venta_id', venta.id)
-    .order('created_at', { ascending: false });
-  const licensesRequest = client.rpc('licencias_admin_por_venta', { p_venta_id: venta.id });
-  const commissionsRequest = client.rpc('comisiones_admin_por_venta', { p_venta_id: venta.id });
+    .order('created_at', { ascending: false }) : Promise.resolve({});
+  const licensesRequest = fullAccess ? client.rpc('licencias_admin_por_venta', { p_venta_id: venta.id }) : Promise.resolve({});
+  const commissionsTable = ownSale ? 'comisiones' : 'comisiones_actividad_comercial';
+  const commissionsRequest = fullAccess
+    ? client.rpc('comisiones_admin_por_venta', { p_venta_id: venta.id })
+    : client.from(commissionsTable).select('tipo,producto,monto,estado,created_at,paid_at').eq('venta_id', venta.id);
 
   const [cliente, vendedor, itemsResult, pagosResult, licenciasResult, comisionesResult] = await Promise.all([
     clientRequest, sellerRequest, itemsRequest, paymentsRequest, licensesRequest, commissionsRequest,
@@ -204,8 +214,8 @@ export async function loadVentaDetail(client, venta) {
     cliente,
     vendedor,
     items: itemsResult.data ?? [],
-    pagos: pagosResult.data ?? [],
-    licencias: licenciasResult.data ?? [],
+    pagos: fullAccess ? pagosResult.data ?? [] : null,
+    licencias: fullAccess ? licenciasResult.data ?? [] : null,
     comisiones: comisionesResult.data ?? [],
   };
 }
