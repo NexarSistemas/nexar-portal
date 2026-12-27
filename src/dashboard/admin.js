@@ -11,6 +11,13 @@ const argentinaMonth = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires',
 });
 
+export async function loadAdminAudit(client, page) {
+  const params = new URLSearchParams({ page: String(page) });
+  const { data, error } = await client.functions.invoke(`admin-audit-log?${params}`, { method: 'GET' });
+  if (error || !Array.isArray(data?.items) || typeof data.hasNext !== 'boolean') throw new Error('Bitácora no disponible');
+  return data;
+}
+
 function salesMonths(now) {
   const parts = argentinaMonth.formatToParts(now);
   const year = Number(parts.find(({ type }) => type === 'year').value);

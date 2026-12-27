@@ -30,7 +30,7 @@ export function renderAdminDashboard(dashboard) {
       </section>`;
   }
 
-  const { metrics, months, pendingSales, pendingCommissions, sales } = dashboard;
+  const { metrics, months, pendingSales, pendingCommissions, sales, audit } = dashboard;
   return `
     <section class="dashboard-grid" aria-label="Indicadores operativos">
       ${metrics.map(({ key, label, value }) => `
@@ -62,14 +62,36 @@ export function renderAdminDashboard(dashboard) {
         </div>
         ${renderSales(sales)}
       </section>
-      <section class="dashboard-panel">
-        <h2>Actividad reciente</h2>
-        <div class="dashboard-activity-empty">
-          ${dashboardIcon('history')}
-          <p class="muted">La bitácora aún no está disponible en el panel web.</p>
-        </div>
+      <section class="dashboard-panel" aria-labelledby="dashboard-audit-title">
+        <h2 id="dashboard-audit-title" tabindex="-1">Actividad reciente</h2>
+        ${renderAudit(audit)}
       </section>
     </div>`;
+}
+
+function renderAudit(audit) {
+  if (!audit) return '<button class="button secondary" type="button" data-audit-page="0">Consultar bitácora</button>';
+  if (audit.status === 'loading') return '<p class="muted" role="status">Cargando actividad…</p>';
+  if (audit.status === 'error') {
+    return `<p class="muted" role="alert">No pudimos cargar la bitácora.</p>
+      <button class="button secondary" type="button" data-audit-page="${audit.page}">Reintentar</button>
+      ${audit.page ? '<button class="button secondary" type="button" data-audit-page="0">Primera página</button>' : ''}`;
+  }
+  const { items, page, hasNext } = audit;
+  return `
+    ${items.length ? `<div class="dashboard-table" tabindex="0" role="region" aria-label="Bitácora administrativa">
+      <table>
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Administrador</th><th scope="col">Entidad</th><th scope="col">Acción</th></tr></thead>
+        <tbody>${items.map(({ created_at, administrator, entity_type, action }) => `
+          <tr><td>${date(created_at, true)}</td><td>${escapeHtml(administrator)}</td>
+          <td>${escapeHtml(entity_type)}</td><td>${escapeHtml(action)}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>` : '<p class="muted" role="status">No hay actividad en esta página.</p>'}
+    ${page > 0 || hasNext ? `<nav class="payments-pagination" aria-label="Páginas de la bitácora">
+      <button class="button secondary" type="button" data-audit-page="${page - 1}" ${page === 0 ? 'disabled' : ''}>Anterior</button>
+      <span>Página ${page + 1}</span>
+      <button class="button secondary" type="button" data-audit-page="${page + 1}" ${hasNext ? '' : 'disabled'}>Siguiente</button>
+    </nav>` : ''}`;
 }
 
 function renderChart(months) {
