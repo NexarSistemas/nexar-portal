@@ -38,10 +38,11 @@ const ventaFormRequest = createVentasRequestGuard();
 const ventaSaveRequest = createVentasRequestGuard();
 const ventaClientSearchRequest = createVentasRequestGuard();
 const commercialRequest = createRequestGuard();
-let resolving = false;
+const authRequest = createRequestGuard();
 let unsubscribe = null;
 
 function showLogin(message = '') {
+  authRequest.next();
   pagosRequest.next();
   pagoDetailRequest.next();
   dashboardRequest.next();
@@ -63,7 +64,7 @@ function showLogin(message = '') {
   commercial = null;
   renderLogin(root, { message, onRecovery: (email) => requestRecovery(getSupabaseClient(), email, window.location.href), onSubmit: async (email, password) => {
     const user = await signIn(email, password);
-    openProfile(await resolveProfile(user.id));
+    await handleAuthUser(user);
   } });
 }
 
@@ -470,13 +471,23 @@ async function saveSale(values) {
 }
 
 async function handleAuthUser(user) {
-  if (!user || resolving) return;
-  resolving = true;
+  if (profile && profile.user_id !== user.id) showLogin();
+  const request = authRequest.next();
   try {
-    openProfile(await resolveProfile(user.id));
+    const nextProfile = await resolveProfile(user.id);
+    if (authRequest.isCurrent(request)) openProfile(nextProfile);
+  } catch {
+    if (authRequest.isCurrent(request)) showLogin('No pudimos validar el acceso. Iniciá sesión nuevamente.');
   }
-  catch { showLogin('No pudimos validar el acceso. Iniciá sesión nuevamente.'); }
-  finally { resolving = false; }
+}
+
+function watchPortalSession(client) {
+  unsubscribe ??= watchSession(client, (user) => user ? void handleAuthUser(user) : showLogin());
+}
+
+function returnToLogin(message = '') {
+  watchPortalSession(getSupabaseClient());
+  showLogin(message);
 }
 
 async function start() {
@@ -491,16 +502,18 @@ async function start() {
         await updateRecoveryPassword(client, password, confirmation);
         // La sesión temporal vive solo en memoria y nunca se comparte con el Portal.
         void client.auth.signOut({ scope: 'local' }).catch(() => {});
-      }, () => showLogin());
+      }, () => returnToLogin());
     } catch {
-      showLogin(invalidRecovery);
+      returnToLogin(invalidRecovery);
     }
     return;
   }
   try {
     const client = getSupabaseClient();
-    unsubscribe = watchSession(client, (user) => user ? void handleAuthUser(user) : showLogin());
+    watchPortalSession(client);
+    const request = authRequest.next();
     const restoredProfile = await restoreSession(client);
+    if (!authRequest.isCurrent(request)) return;
     if (restoredProfile) openProfile(restoredProfile);
     else showLogin();
   } catch (error) {

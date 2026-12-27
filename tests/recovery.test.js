@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { commercialViews } from '../src/auth/auth.js';
+import { watchSession } from '../src/auth/session.js';
+import { createRequestGuard } from '../src/dashboard/clientes.js';
 import { authorizeRecovery, invalidRecovery, recoveryCallback, requestRecovery, updateRecoveryPassword } from '../src/auth/recovery.js';
 
 const url = 'https://example.test/nexar-portal/';
@@ -59,7 +62,14 @@ for (const [fragment, valid] of [
     const root = {};
     let cleaned = false;
     let recoveryRendered = false;
-    const guard = () => ({ next() {} });
+    let returnToLogin;
+    let emit;
+    let subscriptions = 0;
+    const normalClient = { auth: { onAuthStateChange(callback) {
+      subscriptions++;
+      emit = callback;
+      return { data: { subscription: { unsubscribe() {} } } };
+    } } };
     await vm.runInNewContext(startup, {
       NEXAR_FAVICON_DATA_URI: '',
       document: { createElement: () => ({}), head: { append() {} }, querySelector: () => root },
@@ -67,7 +77,7 @@ for (const [fragment, valid] of [
         location: { href: url + fragment }, addEventListener() {},
         history: { replaceState(_state, _title, href) { assert.equal(href, url); cleaned = true; } },
       },
-      createRequestGuard: guard, createVentasRequestGuard: guard,
+      createRequestGuard, createVentasRequestGuard: createRequestGuard,
       recoveryCallback, invalidRecovery, authorizeRecovery,
       createPortalRecoveryClient: () => {
         assert.ok(cleaned);
@@ -76,11 +86,35 @@ for (const [fragment, valid] of [
           setSession: async () => ({ data: { session: { user: { id: 'recovery-user' } } } }),
         } };
       },
-      renderRecovery() { recoveryRendered = true; },
-      renderLogin(_root, { message }) { assert.equal(message, invalidRecovery); },
-      getSupabaseClient() { assert.fail('El callback no debe iniciar la sesión normal'); },
+      renderRecovery(_root, _submit, onReturn) { recoveryRendered = true; returnToLogin = onReturn; },
+      renderLogin(target, { message }) { target.innerHTML = message || 'Ingreso'; },
+      getSupabaseClient: () => normalClient,
+      watchSession,
+      commercialViews,
+      commercialTitle: () => 'Referidos',
+      loadCommercialActivity: async () => ({ items: [], hasNext: false }),
+      resolveProfile: async (id) => ({ user_id: id, rol: 'referidor', vendedor_id: id }),
+      renderShell(target, profile) { target.innerHTML = profile.user_id; },
     });
     assert.ok(cleaned);
     assert.equal(recoveryRendered, valid);
+    if (valid) {
+      assert.equal(subscriptions, 0);
+      returnToLogin();
+      returnToLogin();
+    }
+    assert.equal(root.innerHTML, valid ? 'Ingreso' : invalidRecovery);
+    assert.equal(subscriptions, 1);
+    emit('SIGNED_IN', { user: { id: 'primero' } });
+    await new Promise(setImmediate);
+    assert.equal(root.innerHTML, 'primero');
+    emit('SIGNED_IN', { user: { id: 'segundo' } });
+    assert.equal(root.innerHTML, 'Ingreso');
+    await new Promise(setImmediate);
+    assert.equal(root.innerHTML, 'segundo');
+    emit('SIGNED_IN', { user: { id: 'tercero' } });
+    emit('SIGNED_OUT', null);
+    await new Promise(setImmediate);
+    assert.equal(root.innerHTML, 'Ingreso');
   });
 }
