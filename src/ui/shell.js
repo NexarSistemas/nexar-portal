@@ -178,6 +178,10 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
   shell.view = adminView;
   shell.content = content;
   root.querySelector('#retry-dashboard')?.addEventListener('click', () => onRetryDashboard?.());
+  root.querySelectorAll?.('[data-audit-page]').forEach((button) => button.addEventListener('click', () => {
+    handlers.onAuditPage?.(Number(button.dataset.auditPage));
+    root.querySelector('#dashboard-audit-title')?.focus({ preventScroll: true });
+  }));
   root.querySelector('#client-search')?.addEventListener('submit', (event) => {
     event.preventDefault();
     handlers.onSearch?.(new FormData(event.currentTarget).get('query'));

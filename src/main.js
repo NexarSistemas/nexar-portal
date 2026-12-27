@@ -3,7 +3,7 @@ import { canCreateSales, commercialViews, signIn, signOut, resolveProfile } from
 import { restoreSession, watchSession } from './auth/session.js';
 import { authorizeRecovery, invalidRecovery, recoveryCallback, requestRecovery, updateRecoveryPassword } from './auth/recovery.js';
 import { createPortalRecoveryClient, getSupabaseClient } from './supabase/client.js';
-import { loadAdminDashboard } from './dashboard/admin.js';
+import { loadAdminAudit, loadAdminDashboard } from './dashboard/admin.js';
 import { loadPagoDetail, loadPagos } from './dashboard/pagos.js';
 import { clearClienteDetail, clientValues, createRequestGuard, loadClienteDetail, loadClientes, saveCliente, validateClient } from './dashboard/clientes.js';
 import { clearVentaDetail, createRequestGuard as createVentasRequestGuard, eligibleSaleCatalog, loadVentaDetail, loadVentaFormData, loadVentas, newSaleItem, restoreSaleFormAfterSaveFailure, saleMatchesFilters, saveVenta, searchVentaClientes, selectedSaleClient, validateSale } from './dashboard/ventas.js';
@@ -21,6 +21,7 @@ document.head.append(favicon);
 const root = document.querySelector('#app');
 let profile = null;
 let dashboard = null;
+let audit = null;
 let adminView = 'inicio';
 let clientes = null;
 let ventas = null;
@@ -30,6 +31,7 @@ const pagosRequest = createRequestGuard();
 const pagoDetailRequest = createRequestGuard();
 const clientesRequest = createRequestGuard();
 const dashboardRequest = createRequestGuard();
+const auditRequest = createRequestGuard();
 const detalleRequest = createRequestGuard();
 const clienteSaveRequest = createRequestGuard();
 const ventasRequest = createVentasRequestGuard();
@@ -46,6 +48,7 @@ function showLogin(message = '') {
   pagosRequest.next();
   pagoDetailRequest.next();
   dashboardRequest.next();
+  auditRequest.next();
   clientesRequest.next();
   detalleRequest.next();
   clienteSaveRequest.next();
@@ -57,6 +60,7 @@ function showLogin(message = '') {
   commercialRequest.next();
   profile = null;
   dashboard = null;
+  audit = null;
   adminView = 'inicio';
   clientes = null;
   ventas = null;
@@ -74,7 +78,7 @@ function showPortal() {
     void loadDashboard();
     return;
   }
-  renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos, commercial);
+  renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard && { ...dashboard, audit }, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos, commercial);
 }
 
 function openProfile(nextProfile) {
@@ -95,6 +99,10 @@ function clientHandlers() {
       const generalView = profile?.rol === 'admin' && ['inicio', 'clientes', 'pagos'].includes(view);
       if (!generalView && !commercialViews(profile?.rol).includes(view)) return;
       adminView = view;
+      if (view !== 'inicio') {
+        auditRequest.next();
+        audit = null;
+      }
       if (view !== 'clientes') {
         clientesRequest.next();
         detalleRequest.next();
@@ -121,6 +129,7 @@ function clientHandlers() {
       showPortal();
     },
     onCommercialPage(page) { void loadActivity(adminView, page); },
+    onAuditPage(page) { void loadAuditPage(page); },
     onChangePaymentsPage(page) { void loadPayments(page); },
     onSelectPayment(id) { void loadPaymentDetail(id); },
     onClosePaymentDetail() {
@@ -226,6 +235,24 @@ function clientHandlers() {
     onSearchSaleClients(query) { void searchSaleClients(query); },
     onSaveSale(values) { void saveSale(values); },
   };
+}
+
+async function loadAuditPage(page) {
+  if (profile?.rol !== 'admin' || adminView !== 'inicio') return;
+  const request = auditRequest.next();
+  audit = { status: 'loading', page };
+  showPortal();
+  try {
+    const data = await loadAdminAudit(getSupabaseClient(), page);
+    if (!auditRequest.isCurrent(request)) return;
+    audit = { status: 'ready', page, ...data };
+  } catch {
+    if (!auditRequest.isCurrent(request)) return;
+    audit = { status: 'error', page };
+  }
+  const keepFocus = document.activeElement?.id === 'dashboard-audit-title';
+  showPortal();
+  if (keepFocus) root.querySelector('#dashboard-audit-title')?.focus({ preventScroll: true });
 }
 
 async function loadDashboard() {

@@ -12,6 +12,12 @@
 
 Las acciones que siguen en Flask usan servicios de servidor o flujos con efectos de negocio y auditoría. Para trasladarlas hace falta verificar un contrato web que preserve esos efectos, el control de acceso y la trazabilidad.
 
+## Lectura de la bitácora administrativa
+
+«Actividad reciente» en Inicio consulta la Edge Function `admin-audit-log` al pulsar «Consultar bitácora». La función valida el JWT con Supabase Auth y lee el perfil del usuario con su sesión. Solo un perfil activo con rol `admin` llega a la consulta privilegiada. El listado devuelve fecha, administrador registrado, tipo de entidad y acción.
+
+La función acepta `GET` con `page` de 0 a 199 y `limit` de 1 a 50. El valor predeterminado es 10 registros. El orden es descendente por fecha e ID y la respuesta usa `Cache-Control: no-store`. Para habilitarla en un entorno autorizado, mantener la verificación JWT de la plataforma y configurar `ADMIN_AUDIT_ALLOWED_ORIGINS` con los orígenes exactos, separados por comas. La credencial privilegiada se obtiene del entorno de la función. La validación de sesiones reales y CORS del gateway queda pendiente de un entorno aislado.
+
 ## Validación de la identidad propietaria
 
 1. Verificar que el correo institucional esté confirmado en Supabase Auth y que su UUID tenga un perfil activo con `rol = 'admin'`. La identidad propietaria puede tener `vendedor_id = null`. Conservar la sesión y el perfil Outlook durante la transición.
