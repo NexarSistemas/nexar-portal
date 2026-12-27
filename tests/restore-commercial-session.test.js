@@ -12,7 +12,7 @@ const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8'
 const startup = source.replace(/^import .*;\r?\n/gm, '').replace('void start();', 'start();');
 
 for (const [rol, view, content] of [
-  ['admin_comercial', 'ventas', 'No encontramos ventas'],
+  ['admin', 'inicio', 'Te damos la bienvenida'],
   ['vendedor', 'ventas', 'No encontramos ventas'],
   ['referidor', 'referidos', 'Referido de prueba'],
 ]) {
@@ -37,6 +37,7 @@ for (const [rol, view, content] of [
       commercialTitle,
       renderShell,
       loadVentas: async () => [],
+      loadAdminDashboard: async () => ({ metrics: [], months: [], sales: [] }),
       loadCommercialActivity: async () => ({
         items: [{ nombre_contacto: 'Referido de prueba', estado: 'registrado' }],
         hasNext: false,

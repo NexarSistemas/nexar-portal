@@ -10,15 +10,15 @@ export function isValidProfile(profile) {
 }
 
 export function viewForRole(role) {
-  return ['admin', 'admin_comercial', 'vendedor', 'referidor'].includes(role) ? role : null;
+  return ['admin', 'vendedor', 'referidor'].includes(role) ? role : null;
 }
 
 export function canCreateSales(role) {
-  return role === 'admin' || role === 'admin_comercial';
+  return role === 'admin';
 }
 
 export function commercialViews(role) {
-  if (canCreateSales(role)) return ['ventas', 'vendedores', 'referidos', 'comisiones'];
+  if (canCreateSales(role)) return ['ventas', 'licencias', 'vendedores', 'referidos', 'comisiones', 'liquidaciones'];
   if (role === 'vendedor') return ['ventas', 'comisiones'];
   if (role === 'referidor') return ['referidos'];
   return [];

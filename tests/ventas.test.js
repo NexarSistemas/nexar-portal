@@ -117,7 +117,7 @@ test('crea la venta exclusivamente mediante la RPC atómica con clave de idempot
   const created = await saveVenta(client, { cliente_id: 'cliente-1', vendedor_id: '', fecha_venta: '2026-10-02T10:00', moneda: 'ars', items: [{ producto_id: 'producto-1', plan_id: 'plan-1', cantidad: '2' }] }, '00000000-0000-4000-8000-000000000001');
   assert.equal(created, sale);
   assert.deepEqual(calls, [['crear_venta_manual', {
-    p_cliente_id: 'cliente-1', p_vendedor_id: null, p_fecha_venta: '2026-10-02T10:00:00.000Z', p_moneda: 'ARS', p_items: [{ producto_id: 'producto-1', plan_id: 'plan-1', cantidad: 2 }], p_idempotency_key: '00000000-0000-4000-8000-000000000001',
+    p_cliente_id: 'cliente-1', p_vendedor_id: null, p_fecha_venta: new Date(2026, 9, 2, 10).toISOString(), p_moneda: 'ARS', p_items: [{ producto_id: 'producto-1', plan_id: 'plan-1', cantidad: 2 }], p_idempotency_key: '00000000-0000-4000-8000-000000000001',
   }]]);
 });
 
@@ -313,9 +313,6 @@ test('mantiene el detalle cancelable y limita el alta de ventas a administradore
   renderShell(root, { rol: 'vendedor', nombre: 'Vendedor' }, async () => {}, null, null, 'ventas');
   assert.match(root.innerHTML, /data-admin-view="ventas"/);
   assert.doesNotMatch(root.innerHTML, /id="new-sale"/);
-  renderShell(root, { rol: 'admin_comercial', nombre: 'Comercial' }, async () => {}, null, null, 'ventas');
-  assert.match(root.innerHTML, /id="new-sale"/);
-  assert.doesNotMatch(root.innerHTML, /data-admin-view="(pagos|clientes)"/);
   renderShell(root, { rol: 'referidor', nombre: 'Referidor' }, async () => {}, null, null, 'referidos');
   assert.match(root.innerHTML, /data-admin-view="referidos"/);
   assert.doesNotMatch(root.innerHTML, /data-admin-view="ventas"/);
