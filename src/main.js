@@ -70,14 +70,11 @@ function showLogin(message = '') {
 
 function showPortal() {
   if (!profile) return;
-  const isAdmin = profile.rol === 'admin';
-  if (isAdmin && !dashboard) {
-    dashboard = { status: 'loading' };
-    renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos);
+  if (profile.rol === 'admin' && adminView === 'inicio' && !dashboard) {
     void loadDashboard();
     return;
   }
-  renderShell(root, profile, async () => { await signOut(); showLogin(); }, isAdmin ? dashboard : null, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos, commercial);
+  renderShell(root, profile, async () => { await signOut(); showLogin(); }, dashboard, loadDashboard, adminView, clientes, clientHandlers(), ventas, pagos, commercial);
 }
 
 function openProfile(nextProfile) {
@@ -111,21 +108,16 @@ function clientHandlers() {
         ventaClientSearchRequest.next();
         if (ventas) ventas = { ...clearVentaDetail(ventas), form: null };
       }
-      if (view === 'clientes' && (!clientes || query !== undefined)) void loadClients(query);
-      if (view === 'ventas' && !ventas) void loadSales();
       commercialRequest.next();
-      if (commercialTitle(view)) {
-        void loadActivity(view);
-        return;
-      }
       if (view !== 'pagos') {
         pagosRequest.next();
         pagoDetailRequest.next();
         pagos = null;
-      } else if (!pagos) {
-        void loadPayments();
-        return;
       }
+      if (view === 'clientes' && (!clientes || query !== undefined)) return void loadClients(query);
+      if (view === 'ventas' && !ventas) return void loadSales();
+      if (view === 'pagos' && !pagos) return void loadPayments();
+      if (commercialTitle(view)) return void loadActivity(view);
       showPortal();
     },
     onCommercialPage(page) { void loadActivity(adminView, page); },
@@ -413,7 +405,7 @@ async function createSaleForm() {
   ventas = { ...ventas, selected: null, detail: null, form: { values, catalogo: {}, clientes: [], selectedClient: null, clientQuery: '', status: 'loading', error: '' }, notice: '' };
   showPortal();
   try {
-    const catalogo = await loadVentaFormData(getSupabaseClient(), { commercial: profile.rol === 'admin_comercial' });
+    const catalogo = await loadVentaFormData(getSupabaseClient());
     if (!ventaFormRequest.isCurrent(request)) return;
     ventas = { ...ventas, form: { values, catalogo, clientes: [], selectedClient: null, clientQuery: '', status: 'ready', error: '', idempotencyKey: crypto.randomUUID() } };
   } catch {
@@ -430,7 +422,7 @@ async function searchSaleClients(query) {
   ventas = { ...ventas, form: { ...form, clientQuery: query, clientSearchStatus: 'loading', clientSearchError: '' } };
   showPortal();
   try {
-    const clientesEncontrados = await searchVentaClientes(getSupabaseClient(), query, { limited: profile.rol === 'admin_comercial' });
+    const clientesEncontrados = await searchVentaClientes(getSupabaseClient(), query);
     if (!ventaClientSearchRequest.isCurrent(request)) return;
     ventas = { ...ventas, form: { ...ventas.form, clientQuery: query, clientes: clientesEncontrados, clientSearchStatus: clientesEncontrados.length ? 'ready' : 'empty', clientSearchError: '' } };
   } catch {

@@ -7,14 +7,33 @@ import { renderPagos } from './pagos.js';
 import { commercialTitle, renderCommercialActivity } from './commercial.js';
 
 const adminLogo = new URL('../brand/02-logo-horizontal-nexar-v1.2.svg', import.meta.url).href;
-const roleNames = { admin: 'Administración', admin_comercial: 'Administración comercial', vendedor: 'Vendedor', referidor: 'Referidor' };
+const roleNames = { admin: 'Panel administrativo', vendedor: 'Vendedor', referidor: 'Referidor' };
+const navigation = {
+  inicio: ['Inicio', 'dashboard'],
+  clientes: ['Clientes', 'domain'],
+  ventas: ['Ventas', 'point_of_sale'],
+  pagos: ['Pagos', 'payments'],
+  licencias: ['Licencias', 'verified_user'],
+  vendedores: ['Vendedores', 'groups'],
+  referidos: ['Referidos', 'group_add'],
+  comisiones: ['Comisiones', 'percent'],
+  liquidaciones: ['Liquidaciones', 'receipt_long'],
+};
+const mountedShells = new WeakMap();
+
+function navLink(view, activeView) {
+  const [label, icon] = navigation[view];
+  const active = view === activeView;
+  return `<a class="nav-item${active ? ' active' : ''}" href="#${view}" data-admin-view="${view}"${active ? ' aria-current="page"' : ''}>${dashboardIcon(icon)} ${label}</a>`;
+}
 
 export function renderLogin(root, { message = '', onSubmit, onRecovery }) {
+  mountedShells.delete(root);
   root.innerHTML = `
     <main class="login-layout">
       <section class="login-card" aria-labelledby="login-title">
         <a class="brand-link" href="./" aria-label="Nexar Sistemas, inicio"><img class="brand-logo" src="${NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
-        <p class="eyebrow">Portal seguro</p>
+        <p class="eyebrow">Nexar Admin Web</p>
         <h1 id="login-title">Ingresar</h1>
         <p class="muted">Accedé con las credenciales de tu cuenta.</p>
         <form id="login-form">
@@ -71,10 +90,7 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
   const admin = profile.rol === 'admin';
   const dashboardHome = admin && adminView === 'inicio';
   const paymentsView = admin && adminView === 'pagos';
-  const stitchLayout = dashboardHome || paymentsView;
   const views = commercialViews(profile.rol);
-  const commercialNav = views.filter((view) => !stitchLayout || view !== 'ventas').map((view) => `
-    <a class="nav-item${adminView === view ? ' active' : ''}" href="#${view}" data-admin-view="${view}"${adminView === view ? ' aria-current="page"' : ''}>${commercialTitle(view) || 'Ventas'}</a>`).join('');
   let content = '';
   if (paymentsView) content = renderPagos(pagos);
   else if (admin && adminView === 'clientes') content = renderClientes(clientes, clientes?.detail);
@@ -85,61 +101,83 @@ export function renderShell(root, profile, onLogout, dashboard = null, onRetryDa
   } else if (dashboardHome) {
     content = `<section class="welcome"><h1>Te damos la bienvenida, ${escapeHtml(profile.nombre)}</h1><p class="muted">Resumen comercial y operativo de Nexar Sistemas</p></section>${renderAdminDashboard(dashboard)}`;
   }
-  root.innerHTML = `
-    <div class="portal-layout${admin ? ' admin-layout' : ''}${stitchLayout ? ' admin-dashboard-layout' : ''}">
-      <aside class="sidebar">
-        <a class="brand-link sidebar-brand" href="#inicio" aria-label="Nexar Sistemas"${paymentsView ? ' data-admin-view="inicio"' : ''}><img class="brand-logo" src="${stitchLayout ? adminLogo : NEXAR_LOGO_DATA_URI}" alt="Nexar Sistemas" /></a>
-        ${stitchLayout ? `
+
+  const title = navigation[adminView]?.[0] ?? roleNames[profile.rol];
+  let shell = mountedShells.get(root);
+  const outlet = root.querySelector('#portal-content');
+  if (!shell || !outlet || shell.outlet !== outlet || shell.userId !== profile.user_id || shell.role !== profile.rol) {
+    const operation = admin ? ['clientes', 'ventas', 'pagos', 'licencias'] : views;
+    const activity = views.filter((view) => !operation.includes(view));
+    root.innerHTML = `
+      <div class="portal-layout admin-layout admin-dashboard-layout">
+        <aside class="sidebar">
+          <a class="brand-link sidebar-brand" href="#${admin ? 'inicio' : views[0]}" aria-label="Nexar Sistemas" data-admin-view="${admin ? 'inicio' : views[0]}"><img class="brand-logo" src="${adminLogo}" alt="Nexar Sistemas" /></a>
           <div class="dashboard-nav" id="dashboard-nav">
             <nav aria-label="Navegación principal">
-              <div><p class="nav-label">Principal</p>
-                <a class="nav-item${dashboardHome ? ' active' : ''}" href="#inicio" data-admin-view="inicio"${dashboardHome ? ' aria-current="page"' : ''}>${dashboardIcon('dashboard')} Inicio</a>
-              </div>
-              <div><p class="nav-label">Operación comercial</p>
-                <a class="nav-item" href="#clientes" data-admin-view="clientes">${dashboardIcon('domain')} Clientes</a>
-                <a class="nav-item" href="#ventas" data-admin-view="ventas">${dashboardIcon('point_of_sale')} Ventas</a>
-                <a class="nav-item${paymentsView ? ' active' : ''}" href="#pagos" data-admin-view="pagos"${paymentsView ? ' aria-current="page"' : ''}>${dashboardIcon('payments')} Pagos</a>
-                ${commercialNav}
-              </div>
+              ${admin ? `<div>${navLink('inicio', adminView)}</div>` : ''}
+              <div>${admin ? '<p class="nav-label">Operación comercial</p>' : ''}${operation.map((view) => navLink(view, adminView)).join('')}</div>
+              ${activity.length ? `<div><p class="nav-label">Actividad comercial</p>${activity.map((view) => navLink(view, adminView)).join('')}</div>` : ''}
             </nav>
           </div>
           <button class="button dashboard-nav-toggle" id="dashboard-nav-toggle" type="button" aria-controls="dashboard-nav" aria-expanded="false" aria-label="Menú principal">${dashboardIcon('menu')}</button>
           <div class="sidebar-bottom"><span class="role-pill">Nexar Sistemas</span></div>
-        ` : `<p class="nav-label">ESPACIO DE TRABAJO</p>
-        <nav aria-label="Navegación principal">${admin ? `<a class="nav-item" href="#inicio" data-admin-view="inicio">Inicio</a><a class="nav-item ${adminView === 'clientes' ? 'active' : ''}" href="#clientes" data-admin-view="clientes">Clientes</a><a class="nav-item" href="#pagos" data-admin-view="pagos">Pagos</a>` : ''}${commercialNav}</nav>
-        <div class="sidebar-bottom"><span class="role-pill">${roleNames[profile.rol]}</span></div>`}
-      </aside>
-      <main class="portal-main" id="${adminView}">
-        <header class="topbar">
-          ${dashboardHome ? `<div class="dashboard-breadcrumb"><strong>Inicio</strong><span>Panel administrativo</span></div>
-          <form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
-            <input name="query" type="search" aria-label="Nombre, email o documento del cliente" placeholder="Buscar cliente…" required />
-            <button class="button secondary" type="submit" aria-label="Buscar">${dashboardIcon('search')}</button>
-          </form>` : paymentsView ? '<div class="dashboard-breadcrumb"><strong>Pagos</strong><span>Panel administrativo</span></div>' : `<span class="topbar-role">${roleNames[profile.rol]}</span>`}
-          <div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div>
-        </header>
-        ${content}
-      </main>
-    </div>`;
-  root.querySelector('#logout').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try { await onLogout(); } catch { button.disabled = false; }
-  });
+        </aside>
+        <main class="portal-main" id="${adminView}">
+          <header class="topbar">
+            <div class="dashboard-breadcrumb"><strong>${title}</strong><span>${roleNames[profile.rol]}</span></div>
+            ${admin ? `<form id="dashboard-search" class="dashboard-search" role="search" aria-label="Buscar clientes">
+              <input name="query" type="search" aria-label="Nombre, email o documento del cliente" placeholder="Buscar cliente…" required />
+              <button class="button secondary" type="submit" aria-label="Buscar">${dashboardIcon('search')}</button>
+            </form>` : ''}
+            <div class="user-menu"><span>${escapeHtml(profile.nombre)}</span><button class="button quiet" id="logout" type="button">Cerrar sesión</button></div>
+          </header>
+          <div id="portal-content" tabindex="-1">${content}</div>
+        </main>
+      </div>`;
+    shell = { outlet: root.querySelector('#portal-content'), userId: profile.user_id, role: profile.rol };
+    mountedShells.set(root, shell);
+    const menu = root.querySelector('#dashboard-nav-toggle');
+    root.querySelector('#logout').addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { await onLogout(); } catch { button.disabled = false; }
+    });
+    menu?.addEventListener('click', () => {
+      menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') === 'false'));
+    });
+    root.querySelector('#dashboard-search')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const query = new FormData(event.currentTarget).get('query').trim();
+      if (query) handlers.onNavigate?.('clientes', query);
+    });
+    root.querySelectorAll?.('[data-admin-view]').forEach((link) => link.addEventListener('click', (event) => {
+      event.preventDefault();
+      menu?.setAttribute('aria-expanded', 'false');
+      handlers.onNavigate?.(event.currentTarget.dataset.adminView);
+      if (shell.outlet && !shell.outlet.contains(root.ownerDocument.activeElement)) {
+        shell.outlet.focus({ preventScroll: true });
+        root.ownerDocument.defaultView.scrollTo(0, 0);
+      }
+    }));
+  } else {
+    if (shell.view !== adminView) {
+      outlet.closest('main').id = adminView;
+      root.querySelector('.dashboard-breadcrumb strong').textContent = title;
+      for (const link of root.querySelectorAll('.dashboard-nav [data-admin-view]')) {
+        const active = link.dataset.adminView === adminView;
+        link.classList.toggle('active', active);
+        if (active) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    root.querySelector('.user-menu > span').textContent = profile.nombre;
+    shell.view = adminView;
+    if (shell.content === content) return;
+    outlet.innerHTML = content;
+  }
+  shell.view = adminView;
+  shell.content = content;
   root.querySelector('#retry-dashboard')?.addEventListener('click', () => onRetryDashboard?.());
-  root.querySelector('#dashboard-nav-toggle')?.addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') === 'false'));
-  });
-  root.querySelector('#dashboard-search')?.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const query = new FormData(event.currentTarget).get('query').trim();
-    if (query) handlers.onNavigate?.('clientes', query);
-  });
-  root.querySelectorAll?.('[data-admin-view]').forEach((link) => link.addEventListener('click', (event) => {
-    event.preventDefault();
-    handlers.onNavigate?.(event.currentTarget.dataset.adminView);
-  }));
   root.querySelector('#client-search')?.addEventListener('submit', (event) => {
     event.preventDefault();
     handlers.onSearch?.(new FormData(event.currentTarget).get('query'));
