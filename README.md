@@ -48,6 +48,13 @@ Copiá `.env.example` a `.env` y completá únicamente variables públicas del p
 
 Todo valor expuesto mediante `VITE_*` queda incorporado al bundle del navegador y debe considerarse público. Nunca usar `service_role`, secret keys, passwords, tokens privados ni credenciales de backend en GitHub Pages.
 
+Para recuperar contraseñas del Portal, incluir en **Redirect URLs** de Supabase
+Auth la URL exacta del ingreso publicado con `?recovery=1`, incluido el
+subdirectorio si corresponde. Mantener la plantilla de recuperación con
+`ConfirmationURL` o dirigir el enlace de la plantilla al ingreso autorizado con
+`token_hash` y `type=recovery`. Los enlaces vencidos o consumidos requieren una
+solicitud nueva.
+
 ## Acceso
 
 El login utiliza Supabase Auth con email y contraseña. Tras iniciar sesión, el frontend obtiene el perfil propio desde `public.perfiles` y exige que esté activo y tenga rol `admin` o `vendedor`; el rol vendedor también requiere `vendedor_id`. La sesión se restaura desde Supabase Auth. RLS sigue siendo la frontera de autorización.

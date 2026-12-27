@@ -21,3 +21,12 @@ export function createPasswordClient() {
     detectSessionInUrl: false,
   });
 }
+
+export function createPortalRecoveryClient() {
+  return createPortalClient({
+    storageKey: 'nexar-portal-recovery',
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  });
+}

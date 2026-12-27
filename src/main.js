@@ -1,13 +1,15 @@
 import { NEXAR_FAVICON_DATA_URI } from './brand/assets.js';
 import { canCreateSales, commercialViews, signIn, signOut, resolveProfile } from './auth/auth.js';
 import { restoreSession, watchSession } from './auth/session.js';
-import { getSupabaseClient } from './supabase/client.js';
+import { authorizeRecovery, invalidRecovery, recoveryCallback, requestRecovery, updateRecoveryPassword } from './auth/recovery.js';
+import { createPortalRecoveryClient, getSupabaseClient } from './supabase/client.js';
 import { loadAdminDashboard } from './dashboard/admin.js';
 import { loadPagoDetail, loadPagos } from './dashboard/pagos.js';
 import { clearClienteDetail, clientValues, createRequestGuard, loadClienteDetail, loadClientes, saveCliente, validateClient } from './dashboard/clientes.js';
 import { clearVentaDetail, createRequestGuard as createVentasRequestGuard, eligibleSaleCatalog, loadVentaDetail, loadVentaFormData, loadVentas, newSaleItem, restoreSaleFormAfterSaveFailure, saleMatchesFilters, saveVenta, searchVentaClientes, selectedSaleClient, validateSale } from './dashboard/ventas.js';
 import { renderLogin, renderShell } from './ui/shell.js';
 import { commercialTitle, loadCommercialActivity } from './ui/commercial.js';
+import { renderRecovery } from './ui/recovery.js';
 import './styles/main.css';
 
 const favicon = document.createElement('link');
@@ -59,7 +61,7 @@ function showLogin(message = '') {
   ventas = null;
   pagos = null;
   commercial = null;
-  renderLogin(root, { message, onSubmit: async (email, password) => {
+  renderLogin(root, { message, onRecovery: (email) => requestRecovery(getSupabaseClient(), email, window.location.href), onSubmit: async (email, password) => {
     const user = await signIn(email, password);
     openProfile(await resolveProfile(user.id));
   } });
@@ -479,6 +481,22 @@ async function handleAuthUser(user) {
 
 async function start() {
   root.innerHTML = '<main class="loading" role="status">Validando sesión…</main>';
+  const callback = recoveryCallback(window.location.href);
+  if (callback) {
+    window.history.replaceState(null, '', callback.cleanUrl);
+    try {
+      const client = createPortalRecoveryClient();
+      await authorizeRecovery(client, callback.credentials);
+      renderRecovery(root, async (password, confirmation) => {
+        await updateRecoveryPassword(client, password, confirmation);
+        // La sesión temporal vive solo en memoria y nunca se comparte con el Portal.
+        void client.auth.signOut({ scope: 'local' }).catch(() => {});
+      }, () => showLogin());
+    } catch {
+      showLogin(invalidRecovery);
+    }
+    return;
+  }
   try {
     const client = getSupabaseClient();
     unsubscribe = watchSession(client, (user) => user ? void handleAuthUser(user) : showLogin());
