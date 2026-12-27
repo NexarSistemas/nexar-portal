@@ -482,8 +482,8 @@ async function start() {
   try {
     const client = getSupabaseClient();
     unsubscribe = watchSession(client, (user) => user ? void handleAuthUser(user) : showLogin());
-    profile = await restoreSession(client);
-    if (profile) showPortal();
+    const restoredProfile = await restoreSession(client);
+    if (restoredProfile) openProfile(restoredProfile);
     else showLogin();
   } catch (error) {
     showLogin(error.message.includes('configuración')
