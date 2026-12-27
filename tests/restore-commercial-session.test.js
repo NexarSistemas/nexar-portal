@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { commercialViews, canCreateSales } from '../src/auth/auth.js';
+import { recoveryCallback } from '../src/auth/recovery.js';
 import { createRequestGuard } from '../src/dashboard/clientes.js';
 import { commercialTitle } from '../src/ui/commercial.js';
 import { renderShell } from '../src/ui/shell.js';
@@ -22,7 +23,8 @@ for (const [rol, view, content] of [
       querySelectorAll: () => [],
     };
     await vm.runInNewContext(startup, {
-      window: { addEventListener() {} },
+      window: { location: { href: 'https://portal.example/' }, addEventListener() {} },
+      recoveryCallback,
       document: { createElement: () => ({}), head: { append() {} }, querySelector: () => root },
       NEXAR_FAVICON_DATA_URI: '',
       createRequestGuard,

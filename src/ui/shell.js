@@ -9,7 +9,7 @@ import { commercialTitle, renderCommercialActivity } from './commercial.js';
 const adminLogo = new URL('../brand/02-logo-horizontal-nexar-v1.2.svg', import.meta.url).href;
 const roleNames = { admin: 'Administración', admin_comercial: 'Administración comercial', vendedor: 'Vendedor', referidor: 'Referidor' };
 
-export function renderLogin(root, { message = '', onSubmit }) {
+export function renderLogin(root, { message = '', onSubmit, onRecovery }) {
   root.innerHTML = `
     <main class="login-layout">
       <section class="login-card" aria-labelledby="login-title">
@@ -24,12 +24,30 @@ export function renderLogin(root, { message = '', onSubmit }) {
           <input id="password" name="password" type="password" autocomplete="current-password" required />
           <p id="form-status" class="status" role="status" aria-live="polite" ${message ? '' : 'hidden'}>${message}</p>
           <button class="button primary" type="submit">Ingresar</button>
+          <button class="button secondary" id="request-recovery" type="button">Olvidé mi contraseña</button>
         </form>
       </section>
       <aside class="login-aside" aria-hidden="true"><div class="orb"></div><p>Una plataforma para acompañar el crecimiento de tu negocio.</p></aside>
     </main>`;
 
   const form = root.querySelector('#login-form');
+  const recovery = form.querySelector('#request-recovery');
+  recovery.addEventListener('click', async () => {
+    const email = form.querySelector('#email');
+    if (!email.reportValidity()) return;
+    const status = form.querySelector('#form-status');
+    recovery.disabled = true;
+    try {
+      status.textContent = await onRecovery(email.value);
+      status.dataset.type = '';
+    } catch {
+      status.textContent = 'No pudimos iniciar la recuperación. Intentá nuevamente.';
+      status.dataset.type = 'error';
+    } finally {
+      status.hidden = false;
+      recovery.disabled = false;
+    }
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = form.querySelector('button');
