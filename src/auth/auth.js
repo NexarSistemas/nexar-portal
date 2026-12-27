@@ -5,14 +5,23 @@ export const PROFILE_ERROR = 'No pudimos validar el acceso. Iniciá sesión nuev
 
 export function isValidProfile(profile) {
   if (!profile || profile.activo !== true) return false;
-  if (profile.rol === 'admin') return true;
-  return profile.rol === 'vendedor' && typeof profile.vendedor_id === 'string' && profile.vendedor_id.length > 0;
+  if (canCreateSales(profile.rol)) return true;
+  return ['vendedor', 'referidor'].includes(profile.rol) && typeof profile.vendedor_id === 'string' && profile.vendedor_id.length > 0;
 }
 
 export function viewForRole(role) {
-  if (role === 'admin') return 'admin';
-  if (role === 'vendedor') return 'vendedor';
-  return null;
+  return ['admin', 'admin_comercial', 'vendedor', 'referidor'].includes(role) ? role : null;
+}
+
+export function canCreateSales(role) {
+  return role === 'admin' || role === 'admin_comercial';
+}
+
+export function commercialViews(role) {
+  if (canCreateSales(role)) return ['ventas', 'vendedores', 'referidos', 'comisiones'];
+  if (role === 'vendedor') return ['ventas', 'comisiones'];
+  if (role === 'referidor') return ['referidos'];
+  return [];
 }
 
 export async function signIn(email, password) {
