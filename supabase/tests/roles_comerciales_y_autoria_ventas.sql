@@ -171,4 +171,21 @@ begin
 end;
 $$;
 
+set local role service_role;
+select set_config('request.jwt.claim.sub', '', true);
+with venta_actualizada as (
+  update public.ventas
+  set estado = 'confirmada'
+  where manual_idempotency_key = pg_temp.test_id(62) and estado = 'pendiente'
+  returning estado, creado_por_user_id, vendedor_id
+)
+select pg_temp.comprobar(
+  (select estado = 'confirmada'
+      and creado_por_user_id = pg_temp.test_id(2)
+      and vendedor_id = pg_temp.test_id(12)
+   from venta_actualizada),
+  'service_role puede confirmar la venta conservando autor y vendedor'
+);
+reset role;
+
 rollback;
